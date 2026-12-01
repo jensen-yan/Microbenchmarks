@@ -50,8 +50,11 @@ def scale(ax, xlabel, ylabel, log=False):
 
 
 def save(fig, out, name):
-    fig.savefig(out / (name + ".svg"), metadata={"Date": None})
+    path = out / (name + ".svg")
+    fig.savefig(path, metadata={"Date": None})
     plt.close(fig)
+    # Matplotlib appends a space before newlines in SVG path coordinates.
+    path.write_bytes(path.read_bytes().replace(b" \n", b"\n"))
 
 
 def btb(rows, out):

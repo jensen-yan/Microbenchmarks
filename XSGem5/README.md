@@ -1,0 +1,51 @@
+# 在 XS GEM5 上跑前端微基准
+
+这里用 AsmGen 生成 RISC-V 热循环，把它们链接成 nexus-am 裸机镜像，用 `configs/example/kmhv3.py --raw-cpt` 启动。每种 BTB 间距和分支类型、每种 pattern 的静态分支数、整组 RAS 深度各用一个镜像。每个测点先执行同一个内核预热，再用 `rdcycle` 读周期差。UART 输出、输入生成和预热都在计时区间外。
+
+## 复现
+
+依赖 .NET 8 SDK、Python 3、GNU Make、`riscv64-linux-gnu-` 工具链和 Matplotlib。默认把 `Microbenchmarks`、`gem5`、`nexus-am` 作为三个并列目录。AM 的 make 会更新自己的构建缓存，请指定这个任务的独立 clone。运行器默认使用 `gem5/build/RISCV/gem5.fast`。已有同版本的二进制可用 `--binary` 指定。
+
+在已配置 DRAMsim3 的 XS GEM5 worktree 中可用以下命令编译模拟器。
+
+```sh
+scons build/RISCV/gem5.fast --gold-linker -j16
+```
+
+从 Microbenchmarks 根目录运行。每次指定一个新的输出目录。编译镜像串行进行，`--jobs` 只控制并行模拟器数量，默认 1。
+
+```sh
+python3 XSGem5/run.py --profile XSGem5/smoke.json --out XSGem5/work/smoke
+python3 XSGem5/run.py --profile XSGem5/first-pass.json --out XSGem5/work/round1 --jobs 2
+python3 XSGem5/verify_layout.py XSGem5/work/round1
+python3 XSGem5/plot.py XSGem5/work/round1/measurements.csv --out XSGem5/work/round1/figures
+```
+
+每个子目录保留 `kernels.S`、AM 的 ELF、反汇编 `build/frontend-riscv64-xs.txt`、`gem5.log` 和 `m5out/{stats.txt,config.ini}`。调整间距、足迹或调用深度之后，`verify_layout.py` 可逐条核对链接后 BTB 分支的指令、落点与回跳路径，并检查 RAS 的入口对齐和镜像与 AM 栈的位置。每个测点用 gem5 的 reset/dump stats 指令括住 `rdcycle` 区间。运行器使用 `--disable-difftest` 运行这些 gem5 专用指令，并通过 `--warmup-insts-no-switch=0 --maxinsts=0` 把预热边界和终止条件交给 guest。读取结果时逐一检查测点序号、guest 完成标记与统计区间数。BTB 条件链的动态条件分支数应等于总操作数，无条件链只应每圈执行一次条件分支。运行器逐点核对两条计数。退出时的最后一次统计 dump 单独跳过。`roi_cpu_cycles` 来自模拟器，可与 guest 的 `cycles` 交叉核对。
+
+## 指标和分母
+
+| 曲线 | 横轴 | 纵轴与读法 |
+| --- | --- | --- |
+| BTB | 静态分支点数，多条线表示 PC 间距（字节） | 每圈 N−1 个前向 taken 加一处循环控制。周期除以 N × 圈数。平台的倒数给出有效 taken 吞吐。尺寸增加时，BTB、取指块边界和 I-cache 都可能改变曲线。 |
+| Pattern | 每个分支 PC 的重复序列长度，不同曲线使用不同数量的静态 PC | 每个 PC 读取自己的 32 位数组。画打乱序列的 cycles / 测试分支，以及相对全零输入的差值。分母只计测试分支。数组寻址、循环分支和 `slt/mul` 回绕的执行时间也在周期内。 |
+| 误预测恢复 | 同一组 pattern 长度和静态 PC 数 | 把独立打乱的 50% taken 序列与可预测的交替序列配对，两者执行同样多的条件自增。用周期差除以提交的条件误预测数之差，得到该负载下的有效 cycles / 额外误预测。 |
+| RAS | 嵌套深度 D | 每圈进入 D 个不同的 callee 再逐层返回。周期除以 D × 圈数，覆盖 call、ret、非叶函数的栈存取和外层循环。并列给出 ROI 内实际 return miss 比例。 |
+
+BTB 内核显式发出压缩的 `c.j` 或 `c.bnez a1`，`a1` 固定为 1。即使间距为 4 B，目标与顺序下一条指令也相隔 2 B。小足迹用条件分支直接回头，超出条件分支范围时用局部退出加直接 `jal zero`。超出 JAL 范围的链在跳过的填充区中每约 512 KiB 放一个直接回跳接力点。接力开销包含在每圈总周期里，分母仍取 N。4 B 间距没有放置长接力指令的空间，生成器会拒绝这种超长组合。RAS 每个 callee 入口按 128 B 对齐，填充位于前一函数返回之后。RV64 非叶函数显式保存和恢复 `ra`。
+
+Pattern 使用固定种子，把每个 PC 的平衡 0/1 序列分别打乱，按完整周期重复。guest 同时核对内核返回的 1 的个数。恢复曲线使用 `system.cpu.branchPred.condMiss`，其中也包含循环分支。两组比较共用同一个热循环和数组地址，循环次数一致。只有额外误预测达到测试分支数的 10% 才画除法结果，所有差值都在 `pattern-pairs.csv` 中。这个指标包含错误预测被发现时仍暴露的访存、执行和重新取指开销。和硬件报告中的最短重定向延迟对读时需要保留这个区别。
+
+## 加测
+
+复制 JSON 配置即可调整间距、分支点数、PC 数、pattern 长度、RAS 深度、种子与预算。每点至少执行 `min_warm_laps` / `min_measure_laps` 个完整周期，小点自动增加圈数以达到 `warm_ops` / `measure_ops`。例如只测方向预测和恢复，可在运行命令中加 `--only pattern`。新内核在 `AsmGen/Program.cs` 的 `rv-kernels` 入口注册，复用 `XSGem5/run.py` 的串行构建、统计窗口和 CSV 采集。新增图形从同一份 CSV 派生。
+
+## 和已发表结果对读
+
+先匹配横轴（静态 PC 数、每 PC 的长度、字节间距或嵌套深度），再匹配纵轴（每分支、每次误预测或每对 call/ret）。硬件图若给出 ns，换算 cycles 需要该次测量的实际 GHz。保留原图与测试条件，避免把读图估计当作原始数据。
+
+- Zen 6 的测试在 L1I 内可达 2 taken/cycle（0.5 cycles/branch），超出 L1I 后多数间距降到 1 taken/cycle。长随机 pattern 的平台约为 3–3.5 ns 额外时间/分支，对应本项目 pattern 右图的分母。[AMD’s Zen 6 Family: Feeding the Beast](https://chipsandcheese.com/p/amds-zen-6-family-feeding-the-beast)
+- Oryon 3 的 P 核在约 2,048 个静态分支以内可维持 1 taken/cycle，文章所测间距都观察到了这个平台。其 RAS 到 50 层仍保持低开销。文中另报 13 个周期的误预测代价，与本项目配对负载的计时口径不同。[Qualcomm’s Oryon 3 Reaches the Top](https://chipsandcheese.com/p/qualcomms-oryon-3-reaches-the-top)
+- P550 的快速 taken 区间约为 32 个静态分支，超过后只要代码仍在 32 KiB 内，约为 3 cycles/branch。它的 RAS 在超过 16 层后出现明显的 call/return 代价上升，可直接对照两张图的拐点。[Inside SiFive’s P550 Microarchitecture](https://old.chipsandcheese.com/2025/01/26/inside-sifives-p550-microarchitecture/)
+
+[本轮 kmhv3 数据与曲线](results/kmhv3/README.md)

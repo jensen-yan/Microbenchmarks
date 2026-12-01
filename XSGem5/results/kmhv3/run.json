@@ -1,0 +1,15 @@
+{
+  "gem5": "87f1bc59026ce74191116d75b963b80ba7d8bec1",
+  "nexus_am": "1f5522a67fa5be1d93180bccbc4330681144db30",
+  "microbenchmarks": "66343570e413fed6827afc6cf52c7e6976715819",
+  "selected": [
+    "btb",
+    "pattern",
+    "ras"
+  ],
+  "binary": "gem5.fast",
+  "binary_sha256": "8b386b2cdeb636d10f7e28960f682f7c28109a0c4e7ab6c8cde52bf0848fb43b",
+  "config": "configs/example/kmhv3.py --raw-cpt --disable-difftest --warmup-insts-no-switch=0 --maxinsts=0 --generic-rv-cpt=<image>",
+  "microbenchmarks_tree": "c8e01e2c1812d8ad8f3d348d557cc8cf9ef8acfa",
+  "published_equivalent_commit": "c594e7398715fd3c409a91a45cf96f194f5c29ae"
+}
