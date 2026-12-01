@@ -156,6 +156,11 @@ def simulate(prepared, args, env):
         row_id, elapsed, ones = map(int, record)
         if row_id != i or elapsed <= 0:
             raise ValueError(f"Invalid measurement in {log}: {record}")
+        if row["suite"] == "btb":
+            # Both loops have one conditional back-edge or exit per lap.
+            expected = row["operations"] if row["variant"] == "conditional" else row["iters"]
+            if stats["cond_branches"] != expected:
+                raise ValueError(f"BTB conditional branch count mismatch at {path.name}/{i}: {stats}")
         if row["suite"] == "pattern" and stats["cond_branches"] != row["operations"] + row["iters"]:
             raise ValueError(f"Pattern branch count mismatch at {path.name}/{i}: {stats}")
         if row["suite"] == "ras" and stats["returns"] != row["operations"] + 1:
