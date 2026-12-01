@@ -15,6 +15,8 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 FAMILIES = ("btb", "pattern", "ras")
+# Each guest defines its own warmup, stats boundaries and termination.
+SIM_FLAGS = ("--raw-cpt", "--disable-difftest", "--warmup-insts-no-switch=0", "--maxinsts=0")
 FIELDS = ("suite", "variant", "spacing", "sites", "length", "depth", "warm_iters",
           "iters", "operations", "cycles", "ones", "cond_misses", "return_misses",
           "cond_branches", "returns", "roi_cpu_cycles", "cycles_per_op")
@@ -141,8 +143,7 @@ def simulate(prepared, args, env):
     image = path / "build/frontend-riscv64-xs.bin"
     log = path / "gem5.log"
     cmd = [args.binary, "--outdir", m5out, "--listener-mode=off",
-           args.gem5 / "configs/example/kmhv3.py", "--raw-cpt",
-           f"--generic-rv-cpt={image}", "--disable-difftest"]
+           args.gem5 / "configs/example/kmhv3.py", *SIM_FLAGS, f"--generic-rv-cpt={image}"]
     logged(cmd, args.gem5, env, log)
     output = log.read_text(errors="replace")
     records = re.findall(r"^CNC_ROW (\d+) (\d+) (\d+)$", output, re.M)
@@ -195,7 +196,7 @@ def main():
     metadata = dict(gem5=revision(args.gem5), nexus_am=revision(args.am),
                     microbenchmarks=revision(REPO), selected=args.only,
                     binary=args.binary.name, binary_sha256=hashlib.sha256(args.binary.read_bytes()).hexdigest(),
-                    config="configs/example/kmhv3.py --raw-cpt --generic-rv-cpt=<image> --disable-difftest")
+                    config=" ".join(("configs/example/kmhv3.py", *SIM_FLAGS, "--generic-rv-cpt=<image>")))
     (root / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
     # Build serially: nexus-am make writes common AM/klib archives.
     target = root / "generator"
