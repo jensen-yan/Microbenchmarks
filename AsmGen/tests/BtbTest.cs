@@ -271,57 +271,56 @@ namespace AsmGen
             }
         }
 
-        private string GetRiscvNopAlign()
-        {
-            // branch takes 16 bits (2 bytes)
-            int paddingNeeded = spacing - 2;
-
-            // each NOP is 2 bytes
-            StringBuilder nopSb = new StringBuilder();
-            for (int i = 0; i < paddingNeeded; i += 2)
-            {
-                nopSb.AppendLine("  nop");
-            }
-
-            return nopSb.ToString();
-        }
-
         public void GenerateRiscvAsm(StringBuilder sb)
         {
-            string paddingAlign = GetRiscvNopAlign();
-            for (int i = 0; i < Counts.Length; i++)
+            // Explicit compressed branches leave a skipped halfword even at 4-byte spacing.
+            sb.AppendLine(".option push\n.option rvc\n.option norelax");
+            foreach (int count in Counts)
             {
-                string funcName = GetBranchFuncName(Counts[i]);
-                string funcTargetName = GetBranchFuncName(Counts[i]) + "_itarget";
-
-                sb.AppendLine(funcName + ":");
-                sb.AppendLine("  la x5, " + funcTargetName);
-                sb.AppendLine(funcTargetName + ":");
-                for (int branchIdx = 1; branchIdx < Counts[i]; branchIdx++)
+                if (spacing < 4 || spacing > 128 || spacing % 2 != 0)
+                    throw new ArgumentOutOfRangeException(nameof(spacing));
+                string name = GetBranchFuncName(count);
+                string head = name + "_head";
+                string back = head;
+                long tailOffset = (long)(count - 1) * spacing + 2;
+                bool needsRelay = tailOffset + 4 > 1048576;
+                sb.AppendLine(".balign 128");
+                sb.AppendLine(name + ":");
+                sb.AppendLine("  li a1, 1");
+                sb.AppendLine(head + ":");
+                for (int i = 1; i < count; i++)
                 {
-                    string labelName = GetLabelName(funcName, branchIdx);
-                    sb.AppendLine("  j " + labelName);
-                    sb.AppendLine(paddingAlign);
-                    sb.AppendLine(labelName + ":");
+                    // Numeric local labels let GAS resolve each forward edge independently.
+                    bool conditional = branchType == BranchType.Conditional ||
+                                       (branchType == BranchType.ZenMix && (i & 1) == 1);
+                    sb.AppendLine(conditional ? "  c.bnez a1, 1f" : "  c.j 1f");
+                    int padding = spacing - 2;
+                    if (needsRelay && i % (524288 / spacing) == 0)
+                    {
+                        if (padding < 4)
+                            throw new ArgumentOutOfRangeException(nameof(count),
+                                "A chain beyond jal range needs room for a 4-byte relay");
+                        string relay = name + "_back" + i;
+                        sb.AppendLine(relay + ":");
+                        sb.AppendLine("  jal zero, " + back);
+                        back = relay;
+                        padding -= 4;
+                    }
+                    sb.AppendLine($"  .fill {padding / 2}, 2, 0x0001");
+                    sb.AppendLine("1:");
                 }
-
-                sb.AppendLine("  addi x10, x10, -1"); // decrement iteration count
-
-                int distance = spacing * Counts[i];
-                if (distance < 1024)
-                {
-                    sb.AppendLine("  bne x10, x0, " + funcTargetName); // short branch if we're not too far away
-                }
+                sb.AppendLine("  c.addi a0, -1");
+                if (tailOffset <= 4096)
+                    sb.AppendLine("  bne a0, zero, " + head);
                 else
                 {
-                    string workaroundTarget = funcName + "_riscv_indirect_workaround";
-                    sb.AppendLine("  beq x10, x0, " + workaroundTarget); // jump over indirect branch if iteration count is reached
-                    sb.AppendLine("  jalr x0, x5"); // jump back to target (start of loop)
-                    sb.AppendLine(workaroundTarget + ":");
+                    sb.AppendLine("  beq a0, zero, 2f");
+                    sb.AppendLine("  jal zero, " + back);
+                    sb.AppendLine("2:");
                 }
-
                 sb.AppendLine("  ret");
             }
+            sb.AppendLine(".option pop");
         }
     }
 }

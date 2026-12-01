@@ -181,7 +181,7 @@ namespace AsmGen
                 sb.AppendLine($"{topLevelFunctionLabel}_loop:");
                 sb.AppendLine($"  jal " + GetFunctionName(callDepth, 0));
                 sb.AppendLine("  addi x10, x10, -1");
-                sb.AppendLine($"  bge x10, x0, {topLevelFunctionLabel}_loop");
+                sb.AppendLine($"  bne x10, x0, {topLevelFunctionLabel}_loop");
                 sb.AppendLine("  ld ra, (sp)");
                 sb.AppendLine("  addi sp, sp, 16");
                 sb.AppendLine("  ret");
@@ -191,6 +191,7 @@ namespace AsmGen
                 {
                     string funcName = GetFunctionName(callDepth, callIdx);
                     sb.AppendLine($".global {funcName}");
+                    sb.AppendLine(".balign 128"); // GAS .align uses log2 on RISC-V
                     sb.AppendLine($"{funcName}:");
                     if (callIdx < callDepth - 1)
                     {

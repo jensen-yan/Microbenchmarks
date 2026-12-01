@@ -16,6 +16,12 @@ namespace AsmGen
 
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "rv-kernels")
+            {
+                WriteRiscvKernels(args);
+                return;
+            }
+
             List<IUarchTest> tests = new List<IUarchTest>();
             tests.Add(new BtbTest(4, BtbTest.BranchType.Unconditional));
             tests.Add(new BtbTest(8, BtbTest.BranchType.Unconditional));
@@ -41,6 +47,29 @@ namespace AsmGen
             Task.WaitAll(tasks.ToArray());
 
             GenerateMakefile();
+        }
+
+        // Emit only the selected kernels for a bare-metal driver.
+        static void WriteRiscvKernels(string[] args)
+        {
+            if (args.Length != 5)
+                throw new ArgumentException("rv-kernels OUTPUT FAMILY SPACING COUNT[,COUNT...]");
+            int[] counts = Array.ConvertAll(args[4].Split(','), int.Parse);
+            if (counts.Length == 0 || Array.Exists(counts, n => n <= 0))
+                throw new ArgumentException("Kernel counts must be positive");
+            IUarchTest test = args[2] switch
+            {
+                "unconditional" => new BtbTest(int.Parse(args[3]), BtbTest.BranchType.Unconditional) { Counts = counts },
+                "conditional" => new BtbTest(int.Parse(args[3]), BtbTest.BranchType.Conditional) { Counts = counts },
+                "pattern" => new BranchHistoryTest(counts),
+                "ras" => new ReturnStackTest(1, 1, 1) { Counts = counts },
+                _ => throw new ArgumentException("Unknown kernel family: " + args[2])
+            };
+            var sb = new StringBuilder();
+            sb.AppendLine(".text");
+            test.GenerateAsmGlobalLines(sb);
+            test.GenerateAsm(sb, IUarchTest.ISA.riscv);
+            File.WriteAllText(args[1], sb.ToString());
         }
 
         static void GenerateCFile(List<IUarchTest> tests, IUarchTest.ISA isa)

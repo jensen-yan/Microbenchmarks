@@ -1,0 +1,6 @@
+{
+  "btb": {"types": ["unconditional", "conditional"], "spacing": [16], "counts": [16, 512]},
+  "pattern": {"sites": [1], "lengths": [8, 512], "seed": 124871},
+  "ras": {"depths": [4, 32]},
+  "warm_ops": 1024, "measure_ops": 2048, "min_warm_laps": 4, "min_measure_laps": 4
+}

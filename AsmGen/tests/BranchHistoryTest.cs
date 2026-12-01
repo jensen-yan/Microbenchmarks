@@ -18,14 +18,14 @@ namespace AsmGen
         private int[] branchCounts;
         private int[] historyCounts;
 
-        public BranchHistoryTest()
+        public BranchHistoryTest(int[] counts = null)
         {
             Prefix = "branchhist";
             Description = "Branch predictor pattern recognition";
             FunctionDefinitionParameters = "uint64_t iterations, uint32_t **arr, uint32_t arrLen";
             GetFunctionCallParameters = "structIterations";
             DivideTimeByCount = true;
-            branchCounts = new int[] { 1, 2, 4, 8, 16, 32, 64, 128, 256, 512 };
+            branchCounts = counts ?? new int[] { 1, 2, 4, 8, 16, 32, 64, 128, 256, 512 };
             historyCounts = new int[] { 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 512, 600, 768, 1024, 1536,
               2048, 3072, 4096, 5120, 6144, 8192, 10240, 12288, 16384, 24567, 32768 };
         }
