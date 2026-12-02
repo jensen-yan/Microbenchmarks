@@ -1,0 +1,6 @@
+sites,length,warm_periods,reason
+1,8192,96,two_stable_doublings
+4,2048,1536,budget_limit
+4,4096,192,two_stable_doublings
+16,1024,1536,budget_limit
+16,2048,1536,budget_limit

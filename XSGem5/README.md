@@ -9,12 +9,12 @@
 ```sh
 git pull --rebase origin xs-kmhv3-frontend
 python3 XSGem5/run_native.py --profile XSGem5/round4.json --out XSGem5/results/round4/m4
-python3 XSGem5/warmup.py --out XSGem5/results/round4/m4-warm
+python3 XSGem5/warmup.py --until-stable --out XSGem5/results/round4/m4-warm
 # 三方结果到齐后，安装 Matplotlib 的机器可以直接重画六张叠图
 python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 XSGem5/results/round4/m4 --out XSGem5/results/round4/comparison-3way
 ```
 
-Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。对仍在学习的三个点，在同一条预热命令中加 `--extended`、指定新目录，可加测 384、768 圈。独立实验生成 `convergence.csv`。比较最后两档相差一倍的预热量：每分支周期变化和两档的原生采样 MAD 均须小于等于 0.10 拍或末档周期的 2%（取较大值），有 PMU 时还要求错误率变化不超过 0.5 个百分点。未通过的点可用 `--points 1x8192 4x4096 --laps 768 1536` 单独复测。对同机相同布局、不同预热档的汇总 CSV，使用 `python3 XSGem5/check_warmup.py 文件1 文件2 --out convergence.csv` 可合并判定；输入中各档应互不重复。主扫描的 96 圈提供统一预算，表中尚在学习的点用独立实验判读。以下早期轮次的目录与预算用于复现历史结果。
+Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。对仍在学习的三个点，在同一条预热命令中加 `--extended`、指定新目录，可加测 384、768 圈。独立实验生成 `convergence.csv`。比较最后两档相差一倍的预热量：每分支周期变化和两档的原生采样 MAD 均须小于等于 0.10 拍或末档周期的 2%（取较大值），有 PMU 时还要求错误率变化不超过 0.5 个百分点。Mac 命令中的 `--until-stable` 会逐点加倍，到至少 96 圈且连续两次加倍都平稳后停止，默认最多 1,536 圈，并保留上限处的判定。未通过的点可用 `--points 1x8192 4x4096 --laps 768 1536` 单独复测。对同机相同布局、不同预热档的汇总 CSV，使用 `python3 XSGem5/check_warmup.py 文件1 文件2 --out convergence.csv` 可合并判定；输入中各档应互不重复。主扫描的 96 圈提供统一预算，表中尚在学习的点用独立实验判读。以下早期轮次的目录与预算用于复现历史结果。
 
 ## 真机与跨平台叠图
 

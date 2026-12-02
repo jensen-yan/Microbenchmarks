@@ -44,6 +44,7 @@ def main():
     p.add_argument("--gem5", type=Path, help="run default kmhv3 instead of native")
     p.add_argument("--am", type=Path, default=run.REPO.parent / "nexus-am")
     p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--until-stable", action="store_true", help="stop a point after two stable doublings at or beyond 96 periods; gem5 probes run serially in this mode")
     p.add_argument("--extended", action="store_true", help="384/768 periods on three slowly learning points")
     p.add_argument("--points", type=dimensions, nargs="+", help="override the SxL probe points")
     p.add_argument("--laps", type=int, nargs="+", help="override the exact complete warm periods")
@@ -66,10 +67,16 @@ def main():
     points = ((1, 8192), (4, 4096), (16, 2048)) if args.extended else POINTS
     points = args.points or points
     budgets = args.laps or ((384, 768) if args.extended else LAPS)
+    if args.until_stable and not (args.laps or args.extended):
+        budgets = (*LAPS, 384, 768, 1536)
     if list(budgets) != sorted(set(budgets)) or min(budgets) <= 0 or len(set(points)) != len(points):
         p.error("choose distinct probe points and positive, increasing lap counts")
+    decisions = []
     for sites, length in points:
         normalized_hashes = set()
+        history = []
+        previous_plateau = None
+        stop_reason = "budget_limit"
         for laps in budgets:
             path = root / f"p{sites}-l{length}-w{laps}"
             path.mkdir()
@@ -92,7 +99,11 @@ def main():
                 images.append(dict(sites=sites, length=length, laps=laps, image_sha256=digest,
                                    normalized_sha256=normalized, word_offset=offset,
                                    loop_pc=hex(symbols[f"branchhist{sites}_loop"])))
-                pending.append((directory, rows))
+                if args.until_stable:
+                    measured = run.simulate((directory, rows), args, env)
+                    summary.extend(measured)
+                else:
+                    pending.append((directory, rows))
             else:
                 out = path / "native"
                 cmd = ["--only", "pattern",
@@ -101,9 +112,22 @@ def main():
                     cmd += ["--cpu", str(args.cpu), "--quiet-log", path / "scheduler.csv"]
                 run_native.main(list(map(str, cmd)), case_builder=probe_cases)
                 with (out / "measurements.csv").open() as f:
-                    summary.extend(csv.DictReader(f))
+                    measured = list(csv.DictReader(f))
+                    summary.extend(measured)
                 with (out / "samples.csv").open() as f:
                     samples.extend(csv.DictReader(f))
+            if args.until_stable:
+                history.extend(measured)
+                verdict, = check_warmup.assess(history)
+                if verdict["status"] == "plateau":
+                    if laps >= 96 and previous_plateau == laps // 2:
+                        stop_reason = "two_stable_doublings"
+                        break
+                    previous_plateau = laps
+                else:
+                    previous_plateau = None
+        if args.until_stable:
+            decisions.append(dict(sites=sites, length=length, warm_periods=laps, reason=stop_reason))
         if len(normalized_hashes) > 1:
             raise ValueError(f"Probe images differ outside the warmup word at {sites} x {length}")
     if args.gem5:
@@ -111,6 +135,8 @@ def main():
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for rows in pool.map(lambda job: run.simulate(job, args, env), pending):
                 summary.extend(rows)
+    if decisions:
+        write_csv(root / "stopping.csv", decisions)
     if samples:
         write_csv(root / "samples.csv", samples)
     write_csv(root / "measurements.csv", summary)

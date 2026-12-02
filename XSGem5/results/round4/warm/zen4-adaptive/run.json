@@ -1,0 +1,18 @@
+{
+  "host": "node037.bosccluster.com",
+  "model": "AMD EPYC 9684X 96-Core Processor",
+  "cpu": 34,
+  "smt_siblings": "34,226",
+  "repeats": 7,
+  "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "timer": "perf user CPU cycles",
+  "source_sha256": {
+    "XSGem5/run_native.py": "824fa022fafabd1bc04c5c17f35670eecf268006a0592fcf1e1f97b476b063f4",
+    "XSGem5/run.py": "13aa857560d242b0efa50d371e0517ab20820df9a952140187eac88b36c34476",
+    "XSGem5/pattern.h": "fa001c5335020608353d1d2df69cdee2a875dffc8625f4a7c18b835ffe6efc6c",
+    "XSGem5/native/main.c": "b5399a7aa3e0a32ab86eff196d47b40b13ee7c37b26c6ea5472c7ace12cf8649",
+    "XSGem5/native/timing.h": "1f17f5157c98e9a7e37a2b242b6eb7fe4b8390c3c3c1fed6c9fb1bffb05f644c",
+    "XSGem5/native/calibrate.S": "e254811eefe3e4fc2bcf088ce125465d9b55d50a9b7c5857446dba1e1a20c731",
+    "AsmGen/DataFiles/frontend-amd64.inc": "0b16afd311a810b5a1738829469c39b42566c080933fd23ce95474f5d21efa48"
+  }
+}
