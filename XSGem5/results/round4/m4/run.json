@@ -1,0 +1,165 @@
+{
+  "started_utc": "2026-12-02T16:26:42.838692+00:00",
+  "host": "yanyuedeMac-mini.local",
+  "model": "arm64",
+  "os": "macOS-26.6.2-arm64-arm-64bit",
+  "arch": "aarch64",
+  "cpu": null,
+  "placement": "interactive QoS",
+  "timer": "monotonic_raw_ns * calibrated GHz",
+  "misses": null,
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "repeats": 43,
+  "selected": [
+    "btb",
+    "pattern",
+    "ras",
+    "indirect"
+  ],
+  "profile": {
+    "btb": {
+      "types": [
+        "unconditional",
+        "conditional"
+      ],
+      "spacing": [
+        4,
+        16,
+        64
+      ],
+      "counts": [
+        4,
+        16,
+        32,
+        64,
+        96,
+        128,
+        192,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192,
+        12288,
+        16384,
+        32768
+      ]
+    },
+    "pattern": {
+      "sites": [
+        1,
+        4,
+        16
+      ],
+      "lengths": [
+        8,
+        32,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "seed": 124871,
+      "min_warm_laps": 96
+    },
+    "ras": {
+      "depths": [
+        1,
+        4,
+        8,
+        12,
+        16,
+        17,
+        18,
+        20,
+        24,
+        28,
+        32,
+        36,
+        40,
+        48,
+        64,
+        80,
+        96
+      ]
+    },
+    "warm_ops": 16384,
+    "measure_ops": 32768,
+    "min_warm_laps": 12,
+    "min_measure_laps": 8,
+    "indirect": {
+      "sites": [
+        1,
+        4,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024
+      ],
+      "targets": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ],
+      "history_targets": [
+        2,
+        4
+      ],
+      "lengths": [
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "seed": 124871
+    }
+  },
+  "binaries": {
+    "indirect-cyclic-1": "ef1b341e3f0bb36ce9b2075198dc8274d0177a6920d6a24bb8f3d638817a5753",
+    "indirect-cyclic-2": "f897a19f7323e052a36bfc5c955be33f116b7fe354248aad1e16c5c133643179",
+    "indirect-cyclic-4": "e8a77e255c86cca0dab00bca1510c073aceaa22f92580b9808c4100a057af56e",
+    "indirect-cyclic-8": "0842fed911aa23565db87c9036b1d1ead55f8cf697ab74b2e4d8f2ddd6cef918",
+    "indirect-cyclic-16": "5eaf8ea7ebf4d254f763d1607dfaae1076a3eced2366182c6a0b7ae6abc4834c",
+    "indirect-history-2": "9c89ec597077035296b920a9e7ce026df74675b537139e6e66ae143769ca2596",
+    "indirect-history-4": "d6765cd22068394d2827fb4e5b0a3a7ab72b635457c02a0b53d8fe4d05903dda",
+    "btb-unconditional-4": "6001139f4df27e3dba023c3321007c957d3764257598e18f2574069fee11f577",
+    "btb-unconditional-16": "18e1f2399e2c30aef290b65bc999ecc7bfaea6a8531b0bf1d36e99aebc963738",
+    "btb-unconditional-64": "38c6829d7018b84ae0340f13ecb7e885b4aeb65d6c22f9e74256609b9d0f2d9c",
+    "btb-conditional-4": "d97983fcb0f3105d5af76fdd2d139cda2eccb7cba13afcdf19bf4f60a8fff6ab",
+    "btb-conditional-16": "b378c591da816e71690a0b9a6257e0b3900a1387cfbc8c67a961ae19bd01145e",
+    "btb-conditional-64": "2dd1aa69f8896c2611fc9cb91deb257a0d089e317fc6d33ef276d1930ecb83fc",
+    "ras": "ca9ff04a41aa7a5964421b1c3612af91a4d897c43cde5e08b1285c8469bbe5b9",
+    "pattern-1": "2fa032f6285f2385d51799524106e567c432bea16e13cff13d073d2ef6785c92",
+    "pattern-4": "f58c57a2d6408f6ce19a96a006eb80e471ce193291f7f08ef8e6d7042d60f98b",
+    "pattern-16": "da0fbc8d6479796d8fe7902aba59f39387f5f2c379689273f8b90daa8a14cac3"
+  },
+  "source_sha256": {
+    "XSGem5/run_native.py": "824fa022fafabd1bc04c5c17f35670eecf268006a0592fcf1e1f97b476b063f4",
+    "XSGem5/run.py": "13aa857560d242b0efa50d371e0517ab20820df9a952140187eac88b36c34476",
+    "XSGem5/pattern.h": "fa001c5335020608353d1d2df69cdee2a875dffc8625f4a7c18b835ffe6efc6c",
+    "XSGem5/native/main.c": "b5399a7aa3e0a32ab86eff196d47b40b13ee7c37b26c6ea5472c7ace12cf8649",
+    "XSGem5/native/timing.h": "1f17f5157c98e9a7e37a2b242b6eb7fe4b8390c3c3c1fed6c9fb1bffb05f644c",
+    "XSGem5/native/calibrate.S": "e254811eefe3e4fc2bcf088ce125465d9b55d50a9b7c5857446dba1e1a20c731",
+    "AsmGen/DataFiles/frontend-aarch64.inc": "67fdcce75f9297b95b79c8e9365e7e2ad52f3fa22d176d321bf217f51a9edb0f",
+    "XSGem5/indirect.py": "eb65871c57ad3e6a19db915c27993c97c4b3613e975444da72774d65f53991cc",
+    "XSGem5/indirect.h": "1a828a45a135046d624e60a27a14ec98a8fb847abdc1ed874c1857fbf9b7209b",
+    "AsmGen/DataFiles/indirect-aarch64.inc": "1bcf579baa3bf4fdef8ac2d239400b81b6345b1d062bbd517d16d85bf06ca9b1"
+  },
+  "calibration_floor_ghz": 3.97494
+}
