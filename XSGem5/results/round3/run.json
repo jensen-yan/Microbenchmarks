@@ -1,0 +1,412 @@
+{
+  "gem5_commit": "87f1bc59026ce74191116d75b963b80ba7d8bec1",
+  "gem5_fast_sha256": "8b386b2cdeb636d10f7e28960f682f7c28109a0c4e7ab6c8cde52bf0848fb43b",
+  "images_manifest": "../kmhv3/images.csv",
+  "microbenchmarks_input_revision": "bde4ed9",
+  "profile": "../../first-pass.json",
+  "base_args": [
+    "--raw-cpt",
+    "--disable-difftest",
+    "--warmup-insts-no-switch=0",
+    "--maxinsts=0",
+    "--generic-rv-cpt=<image>"
+  ],
+  "script": "configs/example/kmhv3.py",
+  "mode_params": {
+    "baseline": [],
+    "two_taken": [
+      "system.cpu[0].branchPred.pairtage.enabled=True",
+      "system.cpu[0].branchPred.pairtage.enableTwoTaken=True"
+    ],
+    "two_fetch_taken": [
+      "system.cpu[0].branchPred.pairtage.enabled=True",
+      "system.cpu[0].branchPred.pairtage.enableTwoTaken=True",
+      "system.cpu[0].enableTwoFetch=True"
+    ],
+    "tage4x": [
+      "system.cpu[0].branchPred.tage.tableSizes=[8192]*8"
+    ],
+    "ghr": [
+      "system.cpu[0].branchPred.tage.usePathHistory=False"
+    ],
+    "no_sc": [
+      "system.cpu[0].branchPred.mgsc.enabled=False"
+    ],
+    "ahead4x": [
+      "system.cpu[0].branchPred.abtb.numEntries=4096"
+    ],
+    "no_ahead": [
+      "system.cpu[0].branchPred.abtb.enabled=False"
+    ],
+    "pair_only": [
+      "system.cpu[0].branchPred.pairtage.enabled=True"
+    ],
+    "fetch_only": [
+      "system.cpu[0].enableTwoFetch=True"
+    ],
+    "mul1": [
+      "system.cpu[0].scheduler.IQs[3].oports[0].fu[1].opList[0].opLat=1",
+      "system.cpu[0].scheduler.IQs[4].oports[0].fu[1].opList[0].opLat=1"
+    ],
+    "exact": [],
+    "two_fetch_taken_2jp": [
+      "system.cpu[0].branchPred.pairtage.enabled=True",
+      "system.cpu[0].branchPred.pairtage.enableTwoTaken=True",
+      "system.cpu[0].enableTwoFetch=True",
+      "system.cpu[0].scheduler.IQs[1].oports[1].fu[0].opList[0].opClass=\"IntJp\""
+    ]
+  },
+  "mode_extra_args": {
+    "exact": [
+      "--btb-tage-upper-bound"
+    ]
+  },
+  "config_ini_changes": {
+    "baseline": {},
+    "two_taken": {
+      "system.cpu.branchPred.pairtage.enableTwoTaken": "true",
+      "system.cpu.branchPred.pairtage.enabled": "true"
+    },
+    "two_fetch_taken": {
+      "system.cpu.enableTwoFetch": "true",
+      "system.cpu.branchPred.pairtage.enableTwoTaken": "true",
+      "system.cpu.branchPred.pairtage.enabled": "true"
+    },
+    "tage4x": {
+      "system.cpu.branchPred.tage.tableSizes": "8192 8192 8192 8192 8192 8192 8192 8192"
+    },
+    "ghr": {
+      "system.cpu.branchPred.tage.usePathHistory": "false"
+    },
+    "no_sc": {
+      "system.cpu.branchPred.mgsc.enabled": "false"
+    },
+    "ahead4x": {
+      "system.cpu.branchPred.abtb.numEntries": "4096"
+    },
+    "no_ahead": {
+      "system.cpu.branchPred.abtb.enabled": "false"
+    },
+    "pair_only": {
+      "system.cpu.branchPred.pairtage.enabled": "true"
+    },
+    "fetch_only": {
+      "system.cpu.enableTwoFetch": "true"
+    },
+    "mul1": {
+      "system.cpu.scheduler.IQs03.oports.fu1.opList.opLat": "1",
+      "system.cpu.scheduler.IQs04.oports.fu1.opList.opLat": "1"
+    },
+    "exact": {
+      "system.cpu.branchPred.tage.type": "BTBTAGEUpperBound",
+      "system.cpu.branchPred.tage.usePathHashHistory": "true"
+    },
+    "two_fetch_taken_2jp": {
+      "system.cpu.enableTwoFetch": "true",
+      "system.cpu.branchPred.pairtage.enableTwoTaken": "true",
+      "system.cpu.branchPred.pairtage.enabled": "true",
+      "system.cpu.scheduler.IQs01.oports1.fu.opList.opClass": "IntJp"
+    }
+  },
+  "stats_columns": {
+    "roi_cpu_cycles": "system.cpu.numCycles",
+    "frontendBound": "system.cpu.frontendBound",
+    "ftqNotValid": "system.cpu.branchPred.ftqNotValid",
+    "override_bubbles": "system.cpu.branchPred.commitOverrideBubbleNum",
+    "cond_misses": "system.cpu.branchPred.condMiss",
+    "cond_branches": "system.cpu.branchPred.condNum",
+    "return_misses": "system.cpu.branchPred.returnMiss",
+    "returns": "system.cpu.branchPred.returnNum",
+    "s1": "system.cpu.branchPred.predsOfEachStage::0",
+    "s2": "system.cpu.branchPred.predsOfEachStage::1",
+    "s3": "system.cpu.branchPred.predsOfEachStage::2",
+    "ubtb_hits": "system.cpu.branchPred.ubtb.allBranchHits",
+    "abtb_hits": "system.cpu.branchPred.abtb.allBranchHits",
+    "abtb_replace_valid": "system.cpu.branchPred.abtb.updateReplaceValidOne",
+    "mbtb_hits": "system.cpu.branchPred.mbtb.allBranchHits",
+    "backendBound": "system.cpu.backendBound",
+    "second_ftq_full": "system.cpu.branchPred.secondBlockFtqFull",
+    "two_candidates": "system.cpu.branchPred.pairtage.twoTakenCandidates",
+    "second_enqueued": "system.cpu.branchPred.secondBlockEnqueued",
+    "second_run_ahead": "system.cpu.branchPred.secondBlockRunAhead",
+    "two_fetch": "system.cpu.fetch.twoFetchSuccesses",
+    "sc_used": "system.cpu.branchPred.mgsc.scUsed",
+    "alloc_ok": "system.cpu.branchPred.tage.updateAllocSuccess",
+    "alloc_fail": "system.cpu.branchPred.tage.updateAllocFailure",
+    "icache_access": "system.cpu.icache.demandAccesses::total",
+    "icache_hits": "system.cpu.icache.demandHits::total"
+  },
+  "baseline_predictor": {
+    "type": "DecoupledBPUWithBTB",
+    "children": "abtb indirectBranchPred ittage mbtb mgsc microtage pairtage ras tage ubtb",
+    "BTBEntries": "4096",
+    "BTBTagSize": "16",
+    "RASSize": "16",
+    "abtb": "system.cpu.branchPred.abtb",
+    "bpDBSwitches": "",
+    "enableBpuProfiler": "true",
+    "fsq_size": "64",
+    "ftq_size": "64",
+    "indirectBranchPred": "system.cpu.branchPred.indirectBranchPred",
+    "instShiftAmt": "2",
+    "isDumpMisspredPC": "true",
+    "ittage": "system.cpu.branchPred.ittage",
+    "maxHistLen": "970",
+    "mbtb": "system.cpu.branchPred.mbtb",
+    "mgsc": "system.cpu.branchPred.mgsc",
+    "microtage": "system.cpu.branchPred.microtage",
+    "numStages": "3",
+    "numThreads": "1",
+    "pairtage": "system.cpu.branchPred.pairtage",
+    "predictWidth": "64",
+    "ras": "system.cpu.branchPred.ras",
+    "resolveBlockThreshold": "8",
+    "smtFTQMode": "Independent",
+    "smtFTQPolicy": "Partitioned",
+    "smtFTQThreshold": "100",
+    "smtNumPredictingThreads": "1",
+    "tage": "system.cpu.branchPred.tage",
+    "twoTakenMaxRunAhead": "4",
+    "ubtb": "system.cpu.branchPred.ubtb",
+    "abtb.type": "AheadBTB",
+    "abtb.aheadPipelinedStages": "1",
+    "abtb.blockSize": "64",
+    "abtb.enabled": "true",
+    "abtb.numDelay": "0",
+    "abtb.numEntries": "1024",
+    "abtb.numThreads": "1",
+    "abtb.numWays": "4",
+    "abtb.predictWidth": "64",
+    "abtb.smtTidPartitioned": "false",
+    "abtb.tagBits": "24",
+    "abtb.trainingStage": "Commit",
+    "abtb.usingS3Pred": "true",
+    "ittage.type": "BTBITTAGE",
+    "ittage.TTagBitSizes": "9 9 9 9 9",
+    "ittage.TTagPcShifts": "1 1 1 1 1",
+    "ittage.blockSize": "32",
+    "ittage.enabled": "true",
+    "ittage.histLengths": "4 8 13 16 32",
+    "ittage.maxHistLen": "970",
+    "ittage.numDelay": "2",
+    "ittage.numPredictors": "5",
+    "ittage.numTablesToAlloc": "1",
+    "ittage.predictWidth": "64",
+    "ittage.smtTidPartitioned": "false",
+    "ittage.tableSizes": "256 256 512 512 512",
+    "ittage.trainingStage": "Resolve",
+    "mbtb.type": "MBTB",
+    "mbtb.blockSize": "32",
+    "mbtb.enabled": "true",
+    "mbtb.numDelay": "1",
+    "mbtb.numEntries": "8192",
+    "mbtb.numWays": "4",
+    "mbtb.predictWidth": "64",
+    "mbtb.smtTidPartitioned": "false",
+    "mbtb.tagBits": "16",
+    "mbtb.trainingStage": "Resolve",
+    "mbtb.victimCacheSize": "32",
+    "mgsc.type": "BTBMGSC",
+    "mgsc.allowMissingTageInfo": "false",
+    "mgsc.biasTableIdxWidth": "11",
+    "mgsc.biasTableNum": "1",
+    "mgsc.blockSize": "64",
+    "mgsc.bwHistLen": "4 8",
+    "mgsc.bwTableIdxWidth": "11",
+    "mgsc.bwTableNum": "2",
+    "mgsc.enableBiasTable": "true",
+    "mgsc.enableBwTable": "true",
+    "mgsc.enableGTable": "true",
+    "mgsc.enableITable": "true",
+    "mgsc.enableLTable": "false",
+    "mgsc.enablePCThreshold": "false",
+    "mgsc.enablePTable": "true",
+    "mgsc.enabled": "true",
+    "mgsc.extraWeightsWidth": "6",
+    "mgsc.focusBranchPC": "0",
+    "mgsc.forceUseSC": "false",
+    "mgsc.gHistLen": "8 16",
+    "mgsc.gTableIdxWidth": "11",
+    "mgsc.gTableNum": "2",
+    "mgsc.iHistLen": "8",
+    "mgsc.iTableIdxWidth": "12",
+    "mgsc.iTableNum": "1",
+    "mgsc.lHistLen": "4 8",
+    "mgsc.lTableIdxWidth": "11",
+    "mgsc.lTableNum": "2",
+    "mgsc.numCtrsPerLine": "8",
+    "mgsc.numDelay": "2",
+    "mgsc.numEntriesFirstLocalHistories": "32",
+    "mgsc.pHistLen": "8 16",
+    "mgsc.pTableIdxWidth": "11",
+    "mgsc.pTableNum": "2",
+    "mgsc.pUpdateThresholdWidth": "8",
+    "mgsc.predictWidth": "64",
+    "mgsc.scCountersWidth": "6",
+    "mgsc.smtTidPartitioned": "false",
+    "mgsc.thresholdTablelogSize": "6",
+    "mgsc.trainingStage": "Commit",
+    "mgsc.updateThresholdWidth": "12",
+    "mgsc.weightTableIdxWidth": "5",
+    "microtage.type": "MicroTAGE",
+    "microtage.TTagBitSizes": "16 16",
+    "microtage.TTagPcShifts": "1 1",
+    "microtage.blockSize": "32",
+    "microtage.enableBankConflict": "false",
+    "microtage.enabled": "true",
+    "microtage.histLengths": "5 9",
+    "microtage.maxBranchPositions": "32",
+    "microtage.maxHistLen": "970",
+    "microtage.numBanks": "4",
+    "microtage.numDelay": "0",
+    "microtage.numPredictors": "2",
+    "microtage.numWays": "1",
+    "microtage.predictWidth": "64",
+    "microtage.smtTidPartitioned": "false",
+    "microtage.tableSizes": "512 512",
+    "microtage.trainingStage": "Commit",
+    "microtage.updateOnRead": "true",
+    "microtage.usingS3Pred": "true",
+    "pairtage.type": "PairTAGE",
+    "pairtage.TTagBitSizes": "8 8 8",
+    "pairtage.blockSize": "64",
+    "pairtage.confidenceSaturate": "10",
+    "pairtage.enableTwoTaken": "false",
+    "pairtage.enabled": "false",
+    "pairtage.histLengths": "8 20 40",
+    "pairtage.numBanks": "4",
+    "pairtage.numDelay": "0",
+    "pairtage.numPredictors": "3",
+    "pairtage.numWays": "1",
+    "pairtage.predictWidth": "64",
+    "pairtage.smtTidPartitioned": "false",
+    "pairtage.tableSizes": "1024 1024 1024",
+    "pairtage.trainingStage": "Commit",
+    "ras.type": "BTBRAS",
+    "ras.blockSize": "64",
+    "ras.ctrWidth": "3",
+    "ras.enabled": "true",
+    "ras.numDelay": "2",
+    "ras.numEntries": "16",
+    "ras.numInflightEntries": "32",
+    "ras.numThreads": "1",
+    "ras.predictWidth": "64",
+    "ras.smtTidPartitioned": "false",
+    "ras.trainingStage": "Commit",
+    "tage.type": "BTBTAGE",
+    "tage.TTagBitSizes": "13 13 13 13 13 13 13 13",
+    "tage.TTagPcShifts": "1 1 1 1 1 1 1 1",
+    "tage.blockSize": "32",
+    "tage.enableBankConflict": "false",
+    "tage.enableSC": "false",
+    "tage.enabled": "true",
+    "tage.histLengths": "4 9 17 29 56 109 211 397",
+    "tage.maxBranchPositions": "32",
+    "tage.maxHistLen": "970",
+    "tage.numBanks": "4",
+    "tage.numDelay": "1",
+    "tage.numPredictors": "8",
+    "tage.numTablesToAlloc": "1",
+    "tage.numWays": "2 2 2 2 2 2 2 2",
+    "tage.predictWidth": "64",
+    "tage.smtTidPartitioned": "false",
+    "tage.tableSizes": "2048 2048 2048 2048 2048 2048 2048 2048",
+    "tage.trainingStage": "Resolve",
+    "tage.updateOnRead": "false",
+    "tage.useAltOnNaSize": "128",
+    "tage.useAltOnNaWidth": "7",
+    "tage.usePathHistory": "true",
+    "ubtb.type": "UBTB",
+    "ubtb.blockSize": "64",
+    "ubtb.enabled": "true",
+    "ubtb.numDelay": "0",
+    "ubtb.numEntries": "32",
+    "ubtb.predictWidth": "64",
+    "ubtb.smtTidPartitioned": "false",
+    "ubtb.tagBits": "22",
+    "ubtb.trainingStage": "Commit",
+    "ubtb.usingS3Pred": "true"
+  },
+  "warm_probe": {
+    "selection": "In copies of measured inputs, replace the other 26 jal calls to pattern.constprop.0 in main with 32-bit nop. Retain target shuffled call, kernel, buffers and result check at their linked addresses. For 4x only, replace c.srli a0,32 (0x9101) with c.srli a0,30 (0x8179) at the warm call argument after slli a0,a3,32.",
+    "patch_offsets_hex": {
+      "pattern-1": "194",
+      "pattern-4": "1b4",
+      "pattern-16": "1c4"
+    },
+    "sha256_by_probe": "warm.csv"
+  },
+  "prefix_scans": {
+    "method": "Only trailing calls in main beyond retained_cases are replaced with a same-width nop. Kept rows retain original order and training. All common completed original stats windows are compared on all exported counters. config_ini_changes excludes the gcpt_file path for these copies.",
+    "series": {
+      "tage4x/pattern-4": {
+        "retained_cases": 24,
+        "image_sha256": "ca13f14e8e2a1840fb703294602b0d017840dd25c9c12f3e27a4689617c869f9",
+        "original_matching_stats_windows": 24
+      },
+      "tage4x/pattern-16": {
+        "retained_cases": 21,
+        "image_sha256": "48b3875e713e7224119c6d83f753da9347632423dfa1e4db5c30ae76c5d5141d",
+        "original_matching_stats_windows": 20
+      },
+      "ghr/pattern-4": {
+        "retained_cases": 24,
+        "image_sha256": "ca13f14e8e2a1840fb703294602b0d017840dd25c9c12f3e27a4689617c869f9",
+        "original_matching_stats_windows": 24
+      },
+      "ghr/pattern-16": {
+        "retained_cases": 21,
+        "image_sha256": "48b3875e713e7224119c6d83f753da9347632423dfa1e4db5c30ae76c5d5141d",
+        "original_matching_stats_windows": 20
+      },
+      "no_sc/pattern-4": {
+        "retained_cases": 24,
+        "image_sha256": "ca13f14e8e2a1840fb703294602b0d017840dd25c9c12f3e27a4689617c869f9",
+        "original_matching_stats_windows": 24
+      },
+      "no_sc/pattern-16": {
+        "retained_cases": 21,
+        "image_sha256": "48b3875e713e7224119c6d83f753da9347632423dfa1e4db5c30ae76c5d5141d",
+        "original_matching_stats_windows": 21
+      },
+      "ahead4x/btb-conditional-16": {
+        "retained_cases": 11,
+        "image_sha256": "2c6c29e2c63d9451f889187de2a1cef63e7a88d8fa6dc0a6a965548e6229577c",
+        "original_matching_stats_windows": 11
+      },
+      "no_ahead/btb-conditional-16": {
+        "retained_cases": 11,
+        "image_sha256": "2c6c29e2c63d9451f889187de2a1cef63e7a88d8fa6dc0a6a965548e6229577c",
+        "original_matching_stats_windows": 11
+      },
+      "pair_only/btb-conditional-16": {
+        "retained_cases": 11,
+        "image_sha256": "2c6c29e2c63d9451f889187de2a1cef63e7a88d8fa6dc0a6a965548e6229577c",
+        "original_matching_stats_windows": 11
+      },
+      "fetch_only/btb-conditional-16": {
+        "retained_cases": 11,
+        "image_sha256": "2c6c29e2c63d9451f889187de2a1cef63e7a88d8fa6dc0a6a965548e6229577c",
+        "original_matching_stats_windows": 11
+      },
+      "exact/pattern-16": {
+        "retained_cases": 21,
+        "image_sha256": "48b3875e713e7224119c6d83f753da9347632423dfa1e4db5c30ae76c5d5141d",
+        "original_matching_stats_windows": 21
+      }
+    }
+  },
+  "trace": {
+    "series": "pattern-1",
+    "args": [
+      "--enable-arch-db",
+      "--arch-db-dump-lifetime",
+      "--arch-db-file=<sqlite>",
+      "--abs-max-tick=222000000"
+    ],
+    "table": "LifeTimeCommitTrace",
+    "exit": "Intentional tick limit during the third (shuffled) ROI. The optional DIP/TEA report parser rejected the SQL in config.ini after the SQLite trace was saved. Only SQLite lifetime timestamps were used.",
+    "clock_period_ticks": 333,
+    "selection": "First 257 complete committed laps beginning at AtFetch >= 220000000, loop PCs 0x80000260..0x80000284, in ID order. Zero stage timestamps denote unrecorded stages."
+  }
+}
