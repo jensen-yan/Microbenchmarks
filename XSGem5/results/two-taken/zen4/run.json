@@ -1,0 +1,12 @@
+{
+  "host": "node037.bosccluster.com",
+  "machine": "x86_64",
+  "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "cpu_and_siblings": [
+    157,
+    349
+  ],
+  "timer": "user PMU cycles",
+  "cc": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "model": "AMD EPYC 9684X 96-Core Processor"
+}

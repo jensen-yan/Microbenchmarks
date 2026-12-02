@@ -104,3 +104,14 @@ Pattern 使用固定种子，把每个 PC 的平衡 0/1 序列分别打乱，按
 python3 XSGem5/run_native.py --profile XSGem5/indirect.json --out XSGem5/results/indirect/m4
 python3 XSGem5/compare.py XSGem5/results/indirect/kmhv3 XSGem5/results/indirect/zen4 XSGem5/results/indirect/m4 --out XSGem5/work/indirect-three-way
 ```
+
+## 第四轮 B · 两个 taken 块的类型、范围和准确度
+
+[中文分析](results/analysis-two-taken.md) · [逐点数据、计数器和复现命令](results/two-taken/README.md)
+
+在空闲的 **Mac M4** 上，从仓库根目录用原生 arm64 Python 3 和 Xcode Command Line Tools 执行第一条命令。第二条命令需要 Matplotlib，可带回结果后在 Linux 上执行。真机部分有 29 个测点，默认七次重复，输出目录须为新目录。
+
+```sh
+python3 XSGem5/two_taken/native.py --out XSGem5/results/two-taken/m4
+python3 XSGem5/two_taken/plot.py --m4 XSGem5/results/two-taken/m4 --out XSGem5/work/two-taken-three-way
+```
