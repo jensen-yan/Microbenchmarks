@@ -81,3 +81,12 @@ Pattern 使用固定种子，把每个 PC 的平衡 0/1 序列分别打乱，按
 - P550 的快速 taken 区间约为 32 个静态分支，超过后只要代码仍在 32 KiB 内，约为 3 cycles/branch。它的 RAS 在超过 16 层后出现明显的 call/return 代价上升，可直接对照两张图的拐点。[Inside SiFive’s P550 Microarchitecture](https://old.chipsandcheese.com/2025/01/26/inside-sifives-p550-microarchitecture/)
 
 [本轮 kmhv3 数据与曲线](results/kmhv3/README.md)
+
+## 第三轮 B · 间接分支与 ITTAGE
+
+[两组扫描、kmhv3 与 Zen 4 叠图及逐点校验](results/indirect/README.md)。在 Mac M4 上用原生 arm64 Python 和 Xcode Command Line Tools，从仓库根目录运行。脚本沿用上面的标定、QoS 和七次采样规则，输出目录须为新目录。
+
+```sh
+python3 XSGem5/run_native.py --profile XSGem5/indirect.json --out XSGem5/results/indirect/m4
+python3 XSGem5/compare.py XSGem5/results/indirect/kmhv3 XSGem5/results/indirect/zen4 XSGem5/results/indirect/m4 --out XSGem5/work/indirect-three-way
+```

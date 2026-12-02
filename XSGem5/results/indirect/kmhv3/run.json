@@ -1,0 +1,24 @@
+{
+  "gem5": "87f1bc59026ce74191116d75b963b80ba7d8bec1",
+  "nexus_am": "1f5522a67fa5be1d93180bccbc4330681144db30",
+  "microbenchmarks": "bde4ed9fb05a1741145bdf0a1a25ae4bd2ac1375",
+  "selected": [
+    "indirect"
+  ],
+  "binary": "gem5.fast",
+  "binary_sha256": "8b386b2cdeb636d10f7e28960f682f7c28109a0c4e7ab6c8cde52bf0848fb43b",
+  "config": "configs/example/kmhv3.py --raw-cpt --disable-difftest --warmup-insts-no-switch=0 --maxinsts=0 --generic-rv-cpt=<image>",
+  "source_sha256": {
+    "AsmGen/Program.cs": "54ad201237efc58627de2e3faf69bcb383c408d937a67163ff990d18e62ce967",
+    "AsmGen/AsmGen.csproj": "bd3ead18b8c1cfe6e5d4237ebf0aa95dae6cced81bf8ea4addf9fcf993322907",
+    "AsmGen/DataFiles/indirect-riscv.inc": "8cbbed8add3b5e2719f5f4b06093a3c14f0b973da72f6f838fb9799cc432de1d",
+    "XSGem5/guest.c": "46c4fc4ef481c8f8cf3632dbde9ea6ccbea0cf6cbbed8e441babfea4d11d8235",
+    "XSGem5/Makefile": "ca23db2fcaa64dbca5367ab78fb98711a584d8f990110f75b827e4058b4a4d0f",
+    "XSGem5/kernels.ld": "2e2e4618ad988111f0e3db3720aab8c70eb8c2bab2977e2f934a201ec2ce4364",
+    "XSGem5/indirect.h": "1a828a45a135046d624e60a27a14ec98a8fb847abdc1ed874c1857fbf9b7209b",
+    "XSGem5/run.py": "2eb5f1804d0eaa4dca286a7c0b690d70db8b89240ab21c30d5bc58266d5d5da4",
+    "XSGem5/indirect.py": "eb65871c57ad3e6a19db915c27993c97c4b3613e975444da72774d65f53991cc",
+    "XSGem5/indirect.json": "bda98a2cee63c745c7d9b1a889fb42f642947549adc91cb26c4cf6c0331ba0e4"
+  },
+  "microbenchmarks_revision_note": "Checkout base at run start with the new indirect sources in the working tree. Source and raw image hashes identify the measured build."
+}
