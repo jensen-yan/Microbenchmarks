@@ -1,10 +1,10 @@
 # 第四轮 A · 校正微基准后，kmhv3 和 Zen 4 还差多少
 
-1 PC × 长度 8 的 shuffled，kmhv3 从 **5.239 降到 3.145** cycles/测试分支，Zen 4 在安静物理核复测为 **3.006**。原来 2.232 拍的差距只剩 0.139 拍，约 **94%** 随测试修正消失。这个点新旧均预热 2,048 圈，kmhv3 均只有 1 次条件误预测。第三轮单改乘法延迟的实验也独立复现了约 2 拍差值。
+1 PC × 长度 8 的 shuffled，kmhv3 从 **5.239 降到 3.145** cycles/测试分支，Zen 4 在安静物理核复测为 **3.006**，M4 复测为 **3.012**。与 Zen 4 原来 2.232 拍的差距只剩 0.139 拍，约 **94%** 随测试修正消失。这个点新旧均预热 2,048 圈，kmhv3 均只有 1 次条件误预测。第三轮单改乘法延迟的实验也独立复现了约 2 拍差值。
 
-方向预测上，第三轮 16 PC × 1,024 的拐点在第四轮消失，16 PC × 2,048 也能在延长训练后降到 **0.026%**。更长序列仍有明显差距，且部分点到末档还在继续学习。16 B taken 链的一拍供给范围和深层 RAS 的差距仍在。第四轮新 M4 数据待 Mac 端采集。
+方向预测上，第三轮 16 PC × 1,024 的拐点在第四轮消失，16 PC × 2,048 也能在延长训练后降到 **0.026%**。更长序列仍有明显差距，且部分点到末档还在继续学习。16 B taken 链的一拍供给范围和深层 RAS 的差距仍在。
 
-主扫描每机 261 点，分别为 BTB 96、pattern 81、indirect 67、RAS 17。kmhv3 使用默认配置，全部测点的 `roi_cpu_cycles` 比 guest `rdcycle` 多 15–18 拍。[kmhv3 原始数据与配置](round4/kmhv3/) · [Zen 4 原始数据与配置](round4/zen4/) · [两机叠图](round4/comparison/)
+主扫描每机 261 点，分别为 BTB 96、pattern 81、indirect 67、RAS 17。kmhv3 使用默认配置，全部测点的 `roi_cpu_cycles` 比 guest `rdcycle` 多 15–18 拍。[kmhv3 原始数据与配置](round4/kmhv3/) · [Zen 4 原始数据与配置](round4/zen4/) · [新 M4 采集记录](round4/m4/NOTES.md) · [三方叠图](round4/comparison-3way/) · [两机叠图](round4/comparison/)
 
 ## 分支回绕与计时口径
 
@@ -69,4 +69,8 @@ node037 为 AMD EPYC 9684X。先用 mpstat 对全部 192 对同胞连续采 12 �
 
 逐点用七次中位样本，保留全部原始值。逐点 MAD / 中位数的中位值，BTB、RAS、pattern、indirect 分别为 **0.064%、0.0068%、0.100%、0.050%**，最大值分别为 **6.60%、0.024%、13.72%、3.11%**。即使机器空闲，部分 pattern 点仍有两群结果。例如主扫描 16 PC × 2,048，七次错误率约为 **4.92%、0.01%、0.01%、6.59%、0.01%、0.01%、6.66%**。未识别两群的微架构原因，本轮按原规则全部保留。独立复核在 CPU 79/271 上，以相同二进制对全部 pattern 跑 31 次。采集期间同胞 271 每一个完整秒均为 100% idle，逐进程检查额外核对系统忙时 tick，94 次尝试通过 93 次。16 PC × 4,096 的错误率中位数为 **0.33%**，P10–P90 为 **0.27%–29.04%**，故不能把这个单点写成 Zen 4 的稳定容量界线。Zen 4 indirect 的结论全部来自 CPU 71 的新数据。[各点 MAD](round4/zen4/measurements.csv) · [全部重复](round4/zen4/samples.csv) · [31 次独立复核](round4/zen4-pattern31/samples.csv) · [配对错误率分布](round4/pattern-spread.svg)
 
-M4 的全量复测及预热曲线由 Mac 端采集。此处另外提供两张历史参照图：BTB 与 RAS 的 AArch64 汇编、计时源文件、训练及测量预算与存档逐项相符。用第四轮 kmhv3 / Zen 4 叠加**旧轮 M4**，图例注明来源。16 B 无条件链，旧 M4 的 192→256 为 **0.51→1.27** 拍。第四轮 96 圈 pattern 和已改回边的 indirect 等待新 M4 数据。全部 17 组热循环均已交叉汇编为 Mach-O，另在 Linux AArch64 ELF 下用 QEMU 验证 261 个实际预算的调用、pattern 校验及 indirect 落点。QEMU 只做功能检查。[含历史 M4 的 BTB](round4/archived-m4/btb.svg) · [含历史 M4 的 RAS](round4/archived-m4/ras.svg) · [M4 运行与重画命令](../README.md)
+Mac 端在提交 `49ace17` 归档了第四轮 M4 主扫描及独立预热。主扫描以 43 次重复完成全部 261 点，校频筛掉 **1,091/11,223 条（9.72%）**，每点至少保留 24 条。独立预热为五个测点各五档，固定跑到 192 圈。五个点的 96→192 圈计时和 MAD 均达标，16 PC × 2,048 由 **1.789 降到 1.783** 拍/测试分支。M4 在本次采集中只有校频计时，误预测率、按误预测归一化的恢复成本，以及 192 圈之后的预热变化均无观测值。[M4 原始采集记录](round4/m4/NOTES.md) · [M4 预热判定](round4/m4-warm/convergence.csv) · [预热图](round4/warmup.svg)
+
+第四轮 M4 的 16 B 无条件链在 192→256 点由 **0.50→1.25** 拍，复现旧轮的 **0.51→1.27**。RAS 深度 17→18 为 **2.06→2.27** 拍。16 PC 的 shuffled 长度从 2,048 到 4,096，每测试分支的额外周期由 **0.38→4.42**，Zen 4 在同一 4,096 测点的 31 次采样显示较大的误预测波动。单站 4 目标 indirect 的长度 8 和 8,192 在 M4 上分别为 **3.05 和 18.91** 拍/跳转，均比本轮另两条曲线的对应点低。[三方 BTB](round4/comparison-3way/btb.svg) · [三方 RAS](round4/comparison-3way/ras.svg) · [三方恢复](round4/comparison-3way/recovery.svg) · [三方 indirect history](round4/comparison-3way/indirect-history.svg)
+
+历史参照图叠加**旧轮 M4**，对应 BTB 与 RAS 的 AArch64 汇编、计时源文件、训练和测量预算与存档逐项相符。第四轮的 17 组热循环此前均已交叉汇编为 Mach-O，并在 Linux AArch64 ELF 下用 QEMU 核对 261 个实际预算的调用、pattern 校验及 indirect 落点。[历史 M4 BTB](round4/archived-m4/btb.svg) · [历史 M4 RAS](round4/archived-m4/ras.svg) · [M4 运行与重画命令](../README.md)
