@@ -62,7 +62,16 @@ namespace AsmGen
 
         public override void GenerateAsm(StringBuilder sb, IUarchTest.ISA isa)
         {
-            if (isa == IUarchTest.ISA.amd64)
+            if ((isa == IUarchTest.ISA.amd64 || isa == IUarchTest.ISA.aarch64) &&
+                !varyspacing && branchType != BranchType.ZenMix)
+            {
+                if (spacing < 4 || spacing > 128 || spacing % 4 != 0)
+                    throw new ArgumentOutOfRangeException(nameof(spacing));
+                int conditional = branchType == BranchType.Conditional ? 1 : 0;
+                foreach (int n in Counts)
+                    sb.AppendLine($"cnc_btb {GetBranchFuncName(n)}, {n}, {spacing}, {conditional}");
+            }
+            else if (isa == IUarchTest.ISA.amd64)
             {
                 GenerateX86GccAsm(sb);
             }

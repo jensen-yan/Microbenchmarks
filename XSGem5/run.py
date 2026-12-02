@@ -109,6 +109,7 @@ def build(job, profile, dll, root, env):
     (path / "run_cases.inc").write_text("static void run_cases(void)\n{\n    " +
                                         "\n    ".join(calls) + "\n}\n")
     shutil.copy(HERE / "guest.c", path)
+    shutil.copy(HERE / "pattern.h", path)
     logged(["dotnet", dll, "rv-kernels", "kernels.S", kind, str(spacing),
             ",".join(map(str, counts))], path, env, path / "asmgen.log")
     logged(["make", "-s", "-f", HERE / "Makefile", "ARCH=riscv64-xs",

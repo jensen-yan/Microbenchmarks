@@ -114,6 +114,9 @@ namespace AsmGen
             StringBuilder sb = new StringBuilder();
             sb.AppendLine(".text");
 
+            if (isa == IUarchTest.ISA.amd64 || isa == IUarchTest.ISA.aarch64)
+                sb.AppendLine(File.ReadAllText(Path.Combine(DataFilesDir, $"frontend-{isa}.inc")));
+
             if (isa == IUarchTest.ISA.mips64)
             {
                 UarchTest.GenerateMipsPrepArrayFunction(sb);

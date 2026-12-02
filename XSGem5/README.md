@@ -1,6 +1,38 @@
-# 在 XS GEM5 上跑前端微基准
+# AsmGen 前端微基准：XS GEM5 与真机
 
 这里用 AsmGen 生成 RISC-V 热循环，把它们链接成 nexus-am 裸机镜像，用 `configs/example/kmhv3.py --raw-cpt` 启动。每种 BTB 间距和分支类型、每种 pattern 的静态分支数、整组 RAS 深度各用一个镜像。每个测点先执行同一个内核预热，再用 `rdcycle` 读周期差。UART 输出、输入生成和预热都在计时区间外。
+
+## 真机与跨平台叠图
+
+[打开 kmhv3 与 Zen 4 的四张叠图](results/comparison/README.md) · [Zen 4 测量记录](results/zen4/)
+
+**Mac mini M4** 用原生 arm64 Python 3 和 Xcode Command Line Tools 中的 `cc` 就能采数。汇编模板已在仓库中，AsmGen 和原生脚本使用相同模板。编译、计时和导出 CSV 均可离线进行。将机器置于空闲状态，从 fork 的 `xs-kmhv3-frontend` 分支根目录执行：
+
+```sh
+python3 XSGem5/run_native.py --out XSGem5/results/m4
+```
+
+**Linux x86-64 / AArch64** 需要 C 编译器、`taskset`，以及读取本线程用户态 `cycles`、`branch-misses` 的 perf 权限。选择空闲的物理核及 SMT 同胞。以下命令复用 node037 本轮的逻辑 CPU 22，结果写入新目录：
+
+```sh
+python3 XSGem5/run_native.py --cpu 22 --out XSGem5/work/zen4-rerun
+```
+
+两种系统默认均使用第一轮的 JSON 配置，同一套代码计算预热和测量圈数、生成各 PC 的输入。每组编译一次，每次重复启动一个新进程，组内每点从一次预热进入一次测量，共重复 7 次。每个新输出目录里，`samples.csv` 保留逐次周期、校验和及计时字段，`measurements.csv` 选择周期排序居中的实测样本，同时保留其误预测数、有效重复数和离散度（MAD）。偶数个有效样本时取中间两个中周期较小的一次。`run.json` 记录机器、编译器、绑核方式、配置和源文件/二进制摘要。可用 `--profile`、`--only` 和 `--repeats` 调整实验。
+
+在 Linux，两个 PMU 事件属于同一个 pinned group，只计当前线程用户态。程序预热后清零、启用事件组，内核返回时立即停计数，要求事件实际运行时间等于启用时间。周期包含计时边界内少量调用和返回开销。`elapsed_ns` 还包括控制计数器的系统调用。x86 每次进程启动时另外用长依赖加法链同时读 TSC、PMU 和单调时钟，三个原始读数在 `clock-check.csv` 中。
+
+**M4 的 cycles 为估算值。** 程序为测量线程请求 `QOS_CLASS_USER_INTERACTIVE`，让系统优先安排性能核；macOS 仍负责调度。线程先执行长加法链升频，每个测点在内核预热前、计时后各做一次标定。每次标定执行 16,384 组、每组 128 条串行依赖的寄存器 `add`，按每条延迟 1 cycle，用加法数除以单调时钟的纳秒差估算 GHz。测量段耗时乘以前后两次 GHz 的均值即为曲线使用的周期。原始表保留 `elapsed_ns`、`ghz_before` 和 `ghz_after`。前后频率相差超过 5%，或任一低于整轮频率第 95 百分位的 90%，该次样本仅保留在原始表。每点须有过半样本通过才生成汇总。此筛选可发现明显降频，无法验证测量期间一直驻留 P 核。
+
+**重画曲线** 需要 Matplotlib，可在任一机器执行。从 Mac 带回整个 `m4/` 结果目录，再把第三个目录追加到同一条命令。省略它即可复现本轮两机叠图：
+
+```sh
+python3 XSGem5/compare.py XSGem5/results/kmhv3 XSGem5/results/zen4 XSGem5/results/m4 --out XSGem5/work/three-way
+```
+
+叠图检查各机的扫点、分母、预热和计时圈数、pattern 校验和。BTB 两条前向短跳在 x86/RV64 上可相距 4 B 并跳过 2 B；AArch64 每条指令宽 4 B，同样间距时目标恰好是下一条指令。kmhv3 的 4 B 条件链还会受同一取指块内多个分支互相干扰，已在 BTB 图中标明。对读 taken 吞吐时可先看 16 B 一栏。RAS 比较每对 call/return 的周期，各 ISA 的返回地址保存开销也包含在内。
+
+恢复图上排给出打乱输入相对交替输入每个测试分支多用的周期，三台机器都能测。下排按实测的额外误预测数归一化，沿用第一轮的 10% 门槛。kmhv3 记录提交的条件误预测；Linux 的通用 `branch-misses` 覆盖所有分支，pattern 热循环里是测试分支和回边，边界也有少量调用/返回。Mac 采数路径仅计时，因此只参与上排对比，下排及 CSV 的每次误预测成本留空。
 
 ## 复现
 

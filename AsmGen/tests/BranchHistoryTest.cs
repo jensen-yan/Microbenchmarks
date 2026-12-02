@@ -41,106 +41,11 @@ namespace AsmGen
 
         public void GenerateAsm(StringBuilder sb, IUarchTest.ISA isa)
         {
-            if (isa == IUarchTest.ISA.aarch64) GenerateArmAsm(sb);
-            if (isa == IUarchTest.ISA.amd64) GenerateX86GccAsm(sb);
+            if (isa == IUarchTest.ISA.aarch64 || isa == IUarchTest.ISA.amd64)
+                foreach (int n in branchCounts)
+                    sb.AppendLine($"cnc_pattern {Prefix}{n}, {n}");
             if (isa == IUarchTest.ISA.mips64) GenerateMipsAsm(sb);
             if (isa == IUarchTest.ISA.riscv) GenerateRiscvAsm(sb);
-        }
-
-        public void GenerateArmAsm(StringBuilder sb)
-        {
-            for (int i = 0; i < branchCounts.Length; i++)
-            {
-                string functionLabel = Prefix + branchCounts[i];
-                string loopLabel = functionLabel + "_loop";
-                sb.AppendLine("\n" + functionLabel + ":");
-                sb.AppendLine("  sub sp, sp, #0x40");
-                sb.AppendLine("  stp x11, x12, [sp, #0x30]");
-                sb.AppendLine("  stp x15, x16, [sp, #0x20]");
-                sb.AppendLine("  stp x13, x14, [sp, #0x10]");
-                sb.AppendLine("  eor x16, x16, x16");
-                sb.AppendLine("  eor x15, x15, x15");
-                sb.AppendLine("  eor x12, x12, x12");
-                sb.AppendLine("  eor x11, x11, x11");
-
-                // w14 = branch index, w16 = pattern array index
-                sb.AppendLine(loopLabel + ":");
-                sb.AppendLine("  eor w14, w14, w14");
-
-                // generate branch blocks
-                for (int branchCount = 0; branchCount < branchCounts[i]; branchCount++)
-                {
-                    string jumpTarget = functionLabel + branchCounts[i] + "_zero" + branchCount;
-                    sb.AppendLine("  ldr x15, [x1, w14, uxtw #3]");
-                    sb.AppendLine("  add w14, w14, 1");
-                    sb.AppendLine("  ldr w13, [x15, w16, uxtw #2]");
-                    sb.AppendLine($"  cbnz x13, {jumpTarget}");
-                    sb.AppendLine("  add x12, x12, 1");
-                    sb.AppendLine(jumpTarget + ":");
-                }
-
-                // increment w16, and basically cmov 0 -> w16 if w16 = list length
-                sb.AppendLine("  add w16, w16, 1");
-                sb.AppendLine("  cmp w16, w2");
-                sb.AppendLine("  csel w16, w11, w16, EQ");
-                sb.AppendLine("  sub x0, x0, 1");
-                sb.AppendLine($"  cbnz x0, {loopLabel}");
-                sb.AppendLine("  mov x0, x12");
-                sb.AppendLine("  ldp x11, x12, [sp, #0x30]");
-                sb.AppendLine("  ldp x15, x16, [sp, #0x20]");
-                sb.AppendLine("  ldp x13, x14, [sp, #0x10]");
-                sb.AppendLine("  add sp, sp, #0x40");
-                sb.AppendLine("  ret");
-            }
-        }
-
-        public void GenerateX86GccAsm(StringBuilder sb)
-        {
-            for (int i = 0; i < branchCounts.Length; i++)
-            {
-                string functionLabel = Prefix + branchCounts[i];
-                sb.AppendLine("\n" + functionLabel + ":");
-                sb.AppendLine("  push %rbx");
-                sb.AppendLine("  push %r8");
-                sb.AppendLine("  push %r9");
-                sb.AppendLine("  xor %rbx, %rbx");
-                sb.AppendLine("  xor %r8, %r8");
-                sb.AppendLine("  xor %r9, %r9");
-
-                string loopLabel = functionLabel + "_loop";
-                sb.AppendLine("\n" + loopLabel + ":");
-                sb.AppendLine("  xor %r11, %r11"); // set index into arr of arrs to 0
-                for (int branchCount = 0; branchCount < branchCounts[i]; branchCount++)
-                {
-                    sb.AppendLine("  mov (%rsi,%r11,8), %r10");  // load array base pointer into r10
-                    sb.AppendLine("  inc %r11");
-                    sb.AppendLine("  mov (%r10,%rbx,4), %eax "); // read element from branch history test array
-                    sb.AppendLine("  test %eax, %eax");
-
-                    // conditional branch on test array value
-                    string zeroLabel = Prefix + branchCounts[i] + "_zero" + branchCount;
-                    sb.AppendLine("  jz " + zeroLabel);
-                    sb.AppendLine("  inc %r8"); // r8 is just a sink here
-                    sb.AppendLine(zeroLabel + ":");
-                }
-
-                // loop around in pattern history test array if necessary
-                // avoiding an extra branch to not pollute BPU history
-                sb.AppendLine("  inc %rbx");
-                sb.AppendLine("  cmp %rbx, %rdx");
-                sb.AppendLine("  cmove %r9, %rbx");
-
-                // end of main loop over iteration count
-                sb.AppendLine("  dec %rdi");
-                sb.AppendLine("  jnz " + loopLabel);
-
-                // function epilogue
-                sb.AppendLine("  mov %r8, %rax");
-                sb.AppendLine("  pop %r9");
-                sb.AppendLine("  pop %r8");
-                sb.AppendLine("  pop %rbx");
-                sb.AppendLine("  ret");
-            }
         }
 
         public void GenerateMipsAsm(StringBuilder sb)
