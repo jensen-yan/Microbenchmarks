@@ -1,0 +1,115 @@
+{
+  "started_utc": "2026-12-02T02:48:13.500227+00:00",
+  "host": "yanyuedeMac-mini.local",
+  "model": "Apple M4",
+  "os": "macOS-26.6.2-arm64-arm-64bit",
+  "arch": "aarch64",
+  "cpu": null,
+  "placement": "interactive QoS",
+  "timer": "monotonic_raw_ns * calibrated GHz",
+  "misses": null,
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "repeats": 43,
+  "selected": [
+    "btb",
+    "pattern",
+    "ras"
+  ],
+  "profile": {
+    "btb": {
+      "types": [
+        "unconditional",
+        "conditional"
+      ],
+      "spacing": [
+        4,
+        16,
+        64
+      ],
+      "counts": [
+        4,
+        16,
+        32,
+        64,
+        96,
+        128,
+        192,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192,
+        12288,
+        16384,
+        32768
+      ]
+    },
+    "pattern": {
+      "sites": [
+        1,
+        4,
+        16
+      ],
+      "lengths": [
+        8,
+        32,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "seed": 124871
+    },
+    "ras": {
+      "depths": [
+        1,
+        4,
+        8,
+        12,
+        16,
+        17,
+        18,
+        20,
+        24,
+        28,
+        32,
+        36,
+        40,
+        48,
+        64,
+        80,
+        96
+      ]
+    },
+    "warm_ops": 16384,
+    "measure_ops": 32768,
+    "min_warm_laps": 12,
+    "min_measure_laps": 8
+  },
+  "binaries": {
+    "btb-unconditional-4": "6001139f4df27e3dba023c3321007c957d3764257598e18f2574069fee11f577",
+    "btb-unconditional-16": "18e1f2399e2c30aef290b65bc999ecc7bfaea6a8531b0bf1d36e99aebc963738",
+    "btb-unconditional-64": "38c6829d7018b84ae0340f13ecb7e885b4aeb65d6c22f9e74256609b9d0f2d9c",
+    "btb-conditional-4": "d97983fcb0f3105d5af76fdd2d139cda2eccb7cba13afcdf19bf4f60a8fff6ab",
+    "btb-conditional-16": "b378c591da816e71690a0b9a6257e0b3900a1387cfbc8c67a961ae19bd01145e",
+    "btb-conditional-64": "2dd1aa69f8896c2611fc9cb91deb257a0d089e317fc6d33ef276d1930ecb83fc",
+    "ras": "ca9ff04a41aa7a5964421b1c3612af91a4d897c43cde5e08b1285c8469bbe5b9",
+    "pattern-1": "bb4914e4cb5bcf44423f88155601728a75d203fd971ec55a6e60f3ea7e38b522",
+    "pattern-4": "f21c367dab27fe689e66821a9949a4cb9a9ee88db2becdfc47e639fca5817d8e",
+    "pattern-16": "3186b7a81c3b665896d093440ba47bc00b5d23abb67cb249c35d2ab8332444ca"
+  },
+  "source_sha256": {
+    "XSGem5/run_native.py": "440122d06aaf3931199d7eceea27c8b868311d543b16cecf709fe0b3b30e8ab6",
+    "XSGem5/run.py": "b530481285eb3ae7501ca312451ed6372acee9fc60e6d969efa52c926c043790",
+    "XSGem5/pattern.h": "fa001c5335020608353d1d2df69cdee2a875dffc8625f4a7c18b835ffe6efc6c",
+    "XSGem5/native/main.c": "f0f04a4a1fab0e8792ccc205d4c4e4f36fe4e7c337ca6b782868c98a1545b0d4",
+    "XSGem5/native/timing.h": "1f17f5157c98e9a7e37a2b242b6eb7fe4b8390c3c3c1fed6c9fb1bffb05f644c",
+    "XSGem5/native/calibrate.S": "e254811eefe3e4fc2bcf088ce125465d9b55d50a9b7c5857446dba1e1a20c731",
+    "AsmGen/DataFiles/frontend-aarch64.inc": "67fdcce75f9297b95b79c8e9365e7e2ad52f3fa22d176d321bf217f51a9edb0f"
+  },
+  "calibration_floor_ghz": 3.9745971
+}
