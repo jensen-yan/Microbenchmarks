@@ -57,6 +57,18 @@ namespace AsmGen
             int[] counts = Array.ConvertAll(args[4].Split(','), int.Parse);
             if (counts.Length == 0 || Array.Exists(counts, n => n <= 0))
                 throw new ArgumentException("Kernel counts must be positive");
+            if (args[2] == "cyclic" || args[2] == "history")
+            {
+                int targets = int.Parse(args[3]);
+                if (targets < 1 || targets > 256 || Array.Exists(counts, n => (long)n * targets > 65536))
+                    throw new ArgumentException("Invalid indirect kernel dimensions");
+                var asm = new StringBuilder(".text\n");
+                asm.AppendLine(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DataFiles", "indirect-riscv.inc")));
+                foreach (int sites in counts)
+                    asm.AppendLine($"cnc_indirect indirect{sites}x{targets}, {sites}, {targets}");
+                File.WriteAllText(args[1], asm.ToString());
+                return;
+            }
             IUarchTest test = args[2] switch
             {
                 "unconditional" => new BtbTest(int.Parse(args[3]), BtbTest.BranchType.Unconditional) { Counts = counts },

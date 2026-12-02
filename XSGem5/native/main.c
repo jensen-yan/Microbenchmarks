@@ -31,6 +31,27 @@ static void pattern(unsigned id, history_fn kernel, unsigned sites, unsigned len
 }
 #endif
 
+#ifdef HAS_INDIRECT
+#include "indirect.h"
+
+static void indirect(unsigned id, indirect_fn kernel, unsigned sites, unsigned targets,
+                     unsigned length, int shuffled, unsigned seed, unsigned warm, unsigned reps)
+{
+    prepare_indirect(sites, targets, length, shuffled, seed);
+    const uint8_t *limit = sequence + sites * length;
+    init_trace(sites * reps);
+    before_warmup();
+    kernel(warm, sequence, limit, warm_trace);
+    uint64_t start = start_timer();
+    uint32_t *end = kernel(reps, sequence, limit, trace);
+    finish(id, start, 0);
+    if (!check_indirect(id, end, sites, targets, length, reps)) {
+        printf("CNC_BAD indirect %u\n", id);
+        exit(1);
+    }
+}
+#endif
+
 #include "run_cases.inc"
 
 int main(void)

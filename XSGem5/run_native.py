@@ -13,6 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import indirect
 from run import HERE, REPO, FAMILIES, cases, series
 
 ASM = REPO / "AsmGen/DataFiles"
@@ -20,6 +21,14 @@ NATIVE = HERE / "native"
 
 
 def assembly(arch, kind, spacing, counts, darwin):
+    if kind in ("cyclic", "history"):
+        lines = [".text", f'#include "indirect-{arch}.inc"']
+        for sites in counts:
+            symbol = ("_" if darwin else "") + f"indirect{sites}x{spacing}"
+            lines.append(f"cnc_indirect {symbol}, {sites}, {spacing}")
+        if not darwin:
+            lines.append('.section .note.GNU-stack,"",%progbits')
+        return "\n".join(lines) + "\n"
     lines = [".text", f'#include "frontend-{arch}.inc"']
     if not darwin:
         lines.append('.file "kernels.S"')
@@ -50,14 +59,22 @@ def assembly(arch, kind, spacing, counts, darwin):
 
 def write_csv(path, rows):
     with path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, rows[0].keys(), lineterminator="\n")
+        writer = csv.DictWriter(f, list(dict.fromkeys(k for row in rows for k in row)), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
 
 def collect(stdout, rows, repeat):
     samples, clocks = [], []
+    checks = {}
     for record in csv.reader(stdout.splitlines()):
+        if record[0].startswith("CNC_IND "):
+            _, idx, *values = record[0].split()
+            i = int(idx)
+            if i in checks or not 0 <= i < len(rows) or rows[i]["suite"] != "indirect":
+                raise ValueError(f"Unexpected indirect check: {record}")
+            checks[i] = indirect.check_record(rows[i], values)
+            continue
         if record[0] == "CLOCK":
             ns, cycles, ticks = map(int, record[1:])
             clocks.append(dict(repeat=repeat, ns=ns, pmu_cycles=cycles, tsc_ticks=ticks))
@@ -74,6 +91,9 @@ def collect(stdout, rows, repeat):
                             ghz_after=after, cycles_per_op=round(int(cycles) / ops, 8)))
     if len(samples) != len(rows):
         raise ValueError("Incomplete measurement output")
+    for i, sample in enumerate(samples):
+        if sample["suite"] == "indirect":
+            sample.update(checks[i])
     return samples, clocks
 
 
@@ -81,7 +101,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", required=True, type=Path, help="new results directory")
     p.add_argument("--profile", default=HERE / "first-pass.json", type=Path)
-    p.add_argument("--only", choices=FAMILIES, nargs="+", default=FAMILIES)
+    p.add_argument("--only", choices=FAMILIES, nargs="+")
     p.add_argument("--repeats", type=int, default=7, help="independent process runs per series")
     p.add_argument("--cpu", type=int, help="Linux logical CPU (required on Linux)")
     p.add_argument("--cc", default=os.getenv("CC", "cc"))
@@ -99,6 +119,7 @@ def main():
     if args.out.exists():
         p.error(f"Output directory already exists: {args.out}")
     profile = json.loads(args.profile.read_text())
+    args.only = args.only or [k for k in FAMILIES if k in profile]
     jobs = list(series(profile, args.only))
     if not jobs or len({job[0] for job in jobs}) != len(jobs):
         p.error("Select a nonempty profile with distinct series")
@@ -121,6 +142,8 @@ def main():
     sources = [Path(__file__).resolve(), HERE / "run.py", HERE / "pattern.h",
                NATIVE / "main.c", NATIVE / "timing.h", NATIVE / "calibrate.S",
                ASM / f"frontend-{arch}.inc"]
+    if "indirect" in args.only:
+        sources += [HERE / "indirect.py", HERE / "indirect.h", ASM / f"indirect-{arch}.inc"]
     metadata["source_sha256"] = {str(p.relative_to(REPO)): hashlib.sha256(p.read_bytes()).hexdigest()
                                  for p in sources}
     raw, groups, clocks = [], [], []

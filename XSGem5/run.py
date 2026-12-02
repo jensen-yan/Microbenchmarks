@@ -12,9 +12,11 @@ import re
 import shutil
 import subprocess
 
+import indirect
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-FAMILIES = ("btb", "pattern", "ras")
+FAMILIES = ("btb", "pattern", "ras", "indirect")
 # Each guest defines its own warmup, stats boundaries and termination.
 SIM_FLAGS = ("--raw-cpt", "--disable-difftest", "--warmup-insts-no-switch=0", "--maxinsts=0")
 FIELDS = ("suite", "variant", "spacing", "sites", "length", "depth", "warm_iters",
@@ -35,6 +37,8 @@ def points(values):
 
 
 def series(profile, selected):
+    if "indirect" in selected:
+        yield from indirect.jobs(profile["indirect"], points)
     if "btb" in selected:
         conf = profile["btb"]
         for kind in conf["types"]:
@@ -50,6 +54,8 @@ def series(profile, selected):
 
 
 def cases(profile, kind, spacing, counts):
+    if kind in ("cyclic", "history"):
+        return indirect.cases(profile, kind, spacing, counts, positive, points)
     rows, declarations, calls = [], [], []
     for n in counts:
         is_pattern = kind == "pattern"
@@ -108,6 +114,8 @@ def build(job, profile, dll, root, env):
     (path / "cases.h").write_text("\n".join(declarations) + "\n")
     (path / "run_cases.inc").write_text("static void run_cases(void)\n{\n    " +
                                         "\n    ".join(calls) + "\n}\n")
+    if kind in ("cyclic", "history"):
+        shutil.copy(HERE / "indirect.h", path)
     shutil.copy(HERE / "guest.c", path)
     shutil.copy(HERE / "pattern.h", path)
     logged(["dotnet", dll, "rv-kernels", "kernels.S", kind, str(spacing),
@@ -117,11 +125,14 @@ def build(job, profile, dll, root, env):
     return path, rows
 
 
-def counters(stats):
+def counters(stats, has_indirect=False):
     names = {"system.cpu.branchPred." + suffix: column for suffix, column in (
         ("condMiss", "cond_misses"), ("returnMiss", "return_misses"),
         ("condNum", "cond_branches"), ("returnNum", "returns"))}
     names["system.cpu.numCycles"] = "roi_cpu_cycles"
+    if has_indirect:
+        for stat, column in (("branchClassCounts", "indirect_jumps"), ("branchClassMisses", "indirect_misses")):
+            names[f"system.cpu.branchPred.{stat}::indirect_jump"] = column
     blocks = []
     with stats.open() as stream:
         for line in stream:
@@ -150,13 +161,21 @@ def simulate(prepared, args, env):
     records = re.findall(r"^CNC_ROW (\d+) (\d+) (\d+)$", output, re.M)
     if len(records) != len(rows) or not re.search(r"^CNC_DONE$", output, re.M):
         raise ValueError(f"Incomplete guest output in {log} ({len(records)}/{len(rows)} rows)")
-    blocks = counters(m5out / "stats.txt")
+    has_indirect = rows[0]["suite"] == "indirect"
+    checks = re.findall(r"^CNC_IND (\d+) (\d+) (\d+) (\d+) (\d+)$", output, re.M)
+    if len(checks) != (len(rows) if has_indirect else 0):
+        raise ValueError(f"Incomplete indirect landing checks in {log}")
+    blocks = counters(m5out / "stats.txt", has_indirect)
     if len(blocks) != len(rows) + 1:  # one explicit dump per ROI plus simulator exit
         raise ValueError(f"Unexpected stats count in {m5out}: {len(blocks)}")
     for i, (row, record, stats) in enumerate(zip(rows, records, blocks)):
         row_id, elapsed, ones = map(int, record)
         if row_id != i or elapsed <= 0:
             raise ValueError(f"Invalid measurement in {log}: {record}")
+        if has_indirect:
+            if int(checks[i][0]) != i or stats["indirect_jumps"] != row["operations"]:
+                raise ValueError(f"Indirect branch count mismatch at {path.name}/{i}: {stats}")
+            row.update(indirect.check_record(row, checks[i][1:]))
         if row["suite"] == "btb":
             # Both loops have one conditional back-edge or exit per lap.
             expected = row["operations"] if row["variant"] == "conditional" else row["iters"]
@@ -182,7 +201,7 @@ def main():
     p.add_argument("--gem5", type=Path, default=REPO.parent / "gem5")
     p.add_argument("--am", type=Path, default=REPO.parent / "nexus-am")
     p.add_argument("--binary", type=Path, help="default: GEM5/build/RISCV/gem5.fast")
-    p.add_argument("--only", nargs="+", choices=FAMILIES, default=FAMILIES)
+    p.add_argument("--only", nargs="+", choices=FAMILIES)
     p.add_argument("--jobs", type=int, default=1, help="concurrent simulators")
     p.add_argument("--out", type=Path, required=True, help="new directory for this run")
     args = p.parse_args()
@@ -190,6 +209,7 @@ def main():
     args.binary = (args.binary or args.gem5 / "build/RISCV/gem5.fast").resolve(strict=True)
     positive(args.jobs)
     profile = json.loads(args.profile.read_text())
+    args.only = args.only or [k for k in FAMILIES if k in profile]
     jobs = list(series(profile, args.only))
     if not jobs or len({j[0] for j in jobs}) != len(jobs):
         p.error("The profile must select at least one series and give each series a unique name")
@@ -212,7 +232,10 @@ def main():
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = list(pool.map(lambda job: simulate(job, args, env), prepared))
     with (root / "measurements.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
+        fields = FIELDS
+        if "indirect" in args.only:
+            fields += ("targets", *indirect.CHECK_FIELDS, "indirect_jumps", "indirect_misses")
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         for rows in results:
             writer.writerows(rows)

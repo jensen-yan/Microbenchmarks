@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Update="DataFiles/indirect-riscv.inc" CopyToOutputDirectory="PreserveNewest" />
     <None Update="$([System.IO.Path]::Combine('Datafiles','clammicrobench.vcxproj_template'))">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

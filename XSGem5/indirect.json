@@ -1,0 +1,13 @@
+{
+  "indirect": {
+    "sites": [1, 4, 16, 32, 64, 128, 256, 512, 1024],
+    "targets": [1, 2, 4, 8, 16],
+    "history_targets": [2, 4],
+    "lengths": [8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192],
+    "seed": 124871
+  },
+  "warm_ops": 16384,
+  "measure_ops": 32768,
+  "min_warm_laps": 12,
+  "min_measure_laps": 8
+}

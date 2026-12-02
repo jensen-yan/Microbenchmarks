@@ -17,6 +17,7 @@ class Point(NamedTuple):
     sites: int
     length: int
     depth: int
+    targets: int = 0
 
 
 class Measurement(NamedTuple):
@@ -26,6 +27,7 @@ class Measurement(NamedTuple):
     warm_iters: int
     iters: int
     ones: int
+    period_hash: Optional[int] = None
 
     @property
     def cost(self):
@@ -41,13 +43,15 @@ def load(directory):
     with (directory / "measurements.csv").open() as f:
         for r in csv.DictReader(f):
             key = Point(r["suite"], r["variant"], int(r["spacing"]), int(r["sites"]),
-                        int(r["length"]), int(r["depth"]))
+                        int(r["length"]), int(r["depth"]), int(r.get("targets") or 0))
             if key in data:
                 raise ValueError(f"Duplicate point {key} in {directory}")
-            misses = r.get("cond_misses", r.get("branch_misses"))
+            miss_column = "indirect_misses" if key.suite == "indirect" else "cond_misses"
+            misses = r.get(miss_column, r.get("branch_misses"))
             data[key] = Measurement(int(r["cycles"]), int(misses) if misses else None,
                                     int(r["operations"]), int(r["warm_iters"]),
-                                    int(r["iters"]), int(r["ones"]))
+                                    int(r["iters"]), int(r["ones"]),
+                                    int(r["period_hash"]) if key.suite == "indirect" else None)
     if not data:
         raise ValueError(f"Empty input: {directory}")
     return data
@@ -188,6 +192,34 @@ def ras(sets, out):
     finish(fig, grid, out, "ras")
 
 
+def indirect_plots(sets, out):
+    for kind, axis, xlabel, title in (
+        ("cyclic", "sites", "Static indirect branch sites", "Indirect jumps | cyclic targets"),
+        ("history", "length", "Repeated sequence length", "Indirect jumps | shuffled targets at one site"),
+    ):
+        keys = [k for k in sets[0][1] if k.suite == "indirect" and k.variant == kind]
+        targets = sorted({k.targets for k in keys})
+        if not targets:
+            continue
+        cols = min(3, len(targets))
+        rows = (len(targets) + cols - 1) // cols
+        fig, grid = graph(title, rows, cols)
+        for ax, n in zip(grid.flat, targets):
+            points = sorted((k for k in keys if k.targets == n), key=lambda k: getattr(k, axis))
+            xs = [getattr(k, axis) for k in points]
+            for i, (label, data) in enumerate(sets):
+                draw(ax, xs, [data[k].cost for k in points], i, label)
+            ax.set_title(f"{n} target" + ("s" if n > 1 else "") + " per site")
+            scale(ax, xlabel, "Cycles / indirect jump", True)
+            sweep_axis(ax, xs)
+            ax.set_ylim(bottom=0)
+        axes = list(grid.flat)
+        match_cost_axes(axes[:len(targets)])
+        for ax in axes[len(targets):]:
+            ax.set_visible(False)
+        finish(fig, grid, out, "indirect-" + kind)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directories", nargs="+", type=Path, help="one result directory per machine")
@@ -216,6 +248,7 @@ def main():
     btb(sets, args.out)
     patterns(sets, args.out)
     ras(sets, args.out)
+    indirect_plots(sets, args.out)
 
 
 if __name__ == "__main__":
