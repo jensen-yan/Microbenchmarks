@@ -1,0 +1,8 @@
+{
+  "host": "yanyuedeMac-mini.local",
+  "machine": "arm64",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "cpu_and_siblings": [],
+  "timer": "calibrated ns",
+  "cc": "Apple clang version 21.0.0 (clang-2100.1.1.101)"
+}
