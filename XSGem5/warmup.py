@@ -10,6 +10,7 @@ from pathlib import Path
 import struct
 
 import run
+import check_warmup
 import run_native
 from run_native import write_csv
 from verify_layout import symbol_addresses
@@ -29,6 +30,14 @@ def probe_cases(profile, kind, spacing, counts):
     return rows, declarations, [call]
 
 
+def dimensions(value):
+    try:
+        n, length = map(int, value.lower().split("x"))
+        return run.positive(n), run.positive(length)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected positive SxL, e.g. 4x4096") from exc
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", required=True, type=Path, help="new directory")
@@ -36,6 +45,8 @@ def main():
     p.add_argument("--am", type=Path, default=run.REPO.parent / "nexus-am")
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--extended", action="store_true", help="384/768 periods on three slowly learning points")
+    p.add_argument("--points", type=dimensions, nargs="+", help="override the SxL probe points")
+    p.add_argument("--laps", type=int, nargs="+", help="override the exact complete warm periods")
     p.add_argument("--repeats", type=int, default=7, help="native independent repeats (odd)")
     p.add_argument("--cpu", type=int, help="Linux logical CPU, with contention checks")
     args = p.parse_args()
@@ -53,9 +64,13 @@ def main():
     reference = json.loads((run.HERE / "round4.json").read_text())
     summary, pending, samples, images = [], [], [], []
     points = ((1, 8192), (4, 4096), (16, 2048)) if args.extended else POINTS
+    points = args.points or points
+    budgets = args.laps or ((384, 768) if args.extended else LAPS)
+    if list(budgets) != sorted(set(budgets)) or min(budgets) <= 0 or len(set(points)) != len(points):
+        p.error("choose distinct probe points and positive, increasing lap counts")
     for sites, length in points:
         normalized_hashes = set()
-        for laps in ((384, 768) if args.extended else LAPS):
+        for laps in budgets:
             path = root / f"p{sites}-l{length}-w{laps}"
             path.mkdir()
             profile = dict(reference, warm_ops=1, pattern=dict(reference["pattern"], sites=[sites],
@@ -99,6 +114,7 @@ def main():
     if samples:
         write_csv(root / "samples.csv", samples)
     write_csv(root / "measurements.csv", summary)
+    check_warmup.write(root / "convergence.csv", check_warmup.assess(summary))
 
 
 if __name__ == "__main__":

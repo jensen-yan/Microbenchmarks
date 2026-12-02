@@ -1,0 +1,145 @@
+{
+  "started_utc": "2026-12-02T07:12:47.101930+00:00",
+  "host": "node037.bosccluster.com",
+  "model": "AMD EPYC 9684X 96-Core Processor",
+  "os": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "arch": "amd64",
+  "cpu": 79,
+  "placement": "sched_setaffinity",
+  "timer": "perf user CPU cycles",
+  "misses": "perf user branch-misses (all retired branches)",
+  "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "repeats": 31,
+  "selected": [
+    "pattern"
+  ],
+  "profile": {
+    "btb": {
+      "types": [
+        "unconditional",
+        "conditional"
+      ],
+      "spacing": [
+        4,
+        16,
+        64
+      ],
+      "counts": [
+        4,
+        16,
+        32,
+        64,
+        96,
+        128,
+        192,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192,
+        12288,
+        16384,
+        32768
+      ]
+    },
+    "pattern": {
+      "sites": [
+        1,
+        4,
+        16
+      ],
+      "lengths": [
+        8,
+        32,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "seed": 124871,
+      "min_warm_laps": 96
+    },
+    "ras": {
+      "depths": [
+        1,
+        4,
+        8,
+        12,
+        16,
+        17,
+        18,
+        20,
+        24,
+        28,
+        32,
+        36,
+        40,
+        48,
+        64,
+        80,
+        96
+      ]
+    },
+    "warm_ops": 16384,
+    "measure_ops": 32768,
+    "min_warm_laps": 12,
+    "min_measure_laps": 8,
+    "indirect": {
+      "sites": [
+        1,
+        4,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024
+      ],
+      "targets": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ],
+      "history_targets": [
+        2,
+        4
+      ],
+      "lengths": [
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "seed": 124871
+    }
+  },
+  "binaries": {
+    "pattern-1": "31432e941af8900c7169aad485c31f8ee5d338de0aa47155c3dbe780404ba871",
+    "pattern-4": "1c43a5e1ff02cbe5021ece172690b422c0f1ca5866b1e8cfe09bd8f7f22d301f",
+    "pattern-16": "a11413403f255be7c95a3af484f3d5fda264455d4f50893ba7455dfef7e87ca4"
+  },
+  "smt_siblings": "79,271",
+  "source_sha256": {
+    "XSGem5/run_native.py": "824fa022fafabd1bc04c5c17f35670eecf268006a0592fcf1e1f97b476b063f4",
+    "XSGem5/run.py": "13aa857560d242b0efa50d371e0517ab20820df9a952140187eac88b36c34476",
+    "XSGem5/pattern.h": "fa001c5335020608353d1d2df69cdee2a875dffc8625f4a7c18b835ffe6efc6c",
+    "XSGem5/native/main.c": "b5399a7aa3e0a32ab86eff196d47b40b13ee7c37b26c6ea5472c7ace12cf8649",
+    "XSGem5/native/timing.h": "1f17f5157c98e9a7e37a2b242b6eb7fe4b8390c3c3c1fed6c9fb1bffb05f644c",
+    "XSGem5/native/calibrate.S": "e254811eefe3e4fc2bcf088ce125465d9b55d50a9b7c5857446dba1e1a20c731",
+    "AsmGen/DataFiles/frontend-amd64.inc": "0b16afd311a810b5a1738829469c39b42566c080933fd23ce95474f5d21efa48"
+  }
+}
