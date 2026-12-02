@@ -67,12 +67,16 @@ def cases(profile, kind, spacing, counts):
             declarations.append(f"extern void {symbol}(uint64_t);")
 
         lengths = points(profile["pattern"]["lengths"]) if is_pattern else [1]
-        variants = ["zero", "alternating", "shuffled"] if is_pattern else [kind]
+        variants = profile["pattern"].get("variants", ["zero", "alternating", "shuffled"]) if is_pattern else [kind]
+        if is_pattern and (not variants or len(set(variants)) != len(variants) or
+                           set(variants) - {"zero", "alternating", "shuffled"}):
+            raise ValueError(f"Invalid pattern variants: {variants}")
         for length in lengths:
             if is_pattern and length % 2:
                 raise ValueError("Balanced pattern comparisons require even lengths")
             lap = n * length
-            warm = positive(length * max(positive(profile["min_warm_laps"]),
+            minimum = profile["pattern"].get("min_warm_laps", profile["min_warm_laps"]) if is_pattern else profile["min_warm_laps"]
+            warm = positive(length * max(positive(minimum),
                                          math.ceil(positive(profile["warm_ops"]) / lap)))
             reps = positive(length * max(positive(profile["min_measure_laps"]),
                                          math.ceil(positive(profile["measure_ops"]) / lap)))
@@ -106,11 +110,11 @@ def logged(cmd, cwd, env, log):
                            "\n".join(log.read_text(errors="replace").splitlines()[-14:]))
 
 
-def build(job, profile, dll, root, env):
+def build(job, profile, dll, root, env, case_builder=cases):
     name, kind, spacing, counts = job
     path = root / name
     path.mkdir()
-    rows, declarations, calls = cases(profile, kind, spacing, counts)
+    rows, declarations, calls = case_builder(profile, kind, spacing, counts)
     (path / "cases.h").write_text("\n".join(declarations) + "\n")
     (path / "run_cases.inc").write_text("static void run_cases(void)\n{\n    " +
                                         "\n    ".join(calls) + "\n}\n")
@@ -197,7 +201,7 @@ def revision(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", type=Path, default=HERE / "first-pass.json")
+    p.add_argument("--profile", type=Path, default=HERE / "round4.json")
     p.add_argument("--gem5", type=Path, default=REPO.parent / "gem5")
     p.add_argument("--am", type=Path, default=REPO.parent / "nexus-am")
     p.add_argument("--binary", type=Path, help="default: GEM5/build/RISCV/gem5.fast")

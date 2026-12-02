@@ -115,10 +115,12 @@ namespace AsmGen
 
                 // write code here
                 string functionLabel = Prefix + branchCounts[i];
-                sb.AppendLine("\n" + functionLabel + ":");
-                sb.AppendLine("  addi sp, sp, -16");
-                sb.AppendLine("  sd s0, (sp)");
-                // t1 = index into pattern array
+                sb.AppendLine(".balign 128");
+                sb.AppendLine(functionLabel + ":");
+                // Work in byte offsets. RV64 psABI sign-extends uint32_t arguments.
+                sb.AppendLine("  slli a2, a2, 32");
+                sb.AppendLine("  srli a2, a2, 30");
+                sb.AppendLine("  addi a2, a2, -4"); // last valid byte offset
                 sb.AppendLine("  li t1, 0");
                 sb.AppendLine("  li t6, 0");
 
@@ -135,8 +137,7 @@ namespace AsmGen
                     sb.AppendLine("  ld t3, (t2)");            // load pointer to array
 
                     // t3 = base address of branch's array
-                    sb.AppendLine("  slli t4, t1, 2");
-                    sb.AppendLine("  add t4, t4, t3");
+                    sb.AppendLine("  add t4, t1, t3");
                     sb.AppendLine("  lw t5, (t4)");    // should have 1 or 0
                     sb.AppendLine("  addi t2, t2, 8"); // next branch
                     sb.AppendLine($"  beq t5, x0, {jumpTarget}");
@@ -144,16 +145,16 @@ namespace AsmGen
                     sb.AppendLine(jumpTarget + ":");
                 }
 
-                sb.AppendLine("  addi t1, t1, 1"); // increment array index
-                sb.AppendLine("  slt s0, t1, a2"); // 1 if within range
-                sb.AppendLine("  mul t1, t1, s0"); // multiply by 1 if within range, 0 otherwise
+                // Compare the old offset while the independent add computes its successor.
+                sb.AppendLine("  sltu t0, t1, a2");
+                sb.AppendLine("  neg t0, t0");
+                sb.AppendLine("  addi t1, t1, 4");
+                sb.AppendLine("  and t1, t1, t0");
 
                 // decrement iteration count
                 sb.AppendLine("  addi a0, a0, -1");
                 sb.AppendLine($"  bne a0, x0, {loopLabel}");
                 sb.AppendLine("  mv a0, t6");
-                sb.AppendLine("  ld s0, (sp)");
-                sb.AppendLine("  addi sp, sp, 16");
                 sb.AppendLine("  ret");
             }
         }

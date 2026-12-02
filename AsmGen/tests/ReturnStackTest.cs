@@ -105,6 +105,7 @@ namespace AsmGen
             {
                 int callDepth = this.Counts[countIdx];
                 string topLevelFunctionLabel = this.Prefix + callDepth;
+                sb.AppendLine(".balign 128");
                 sb.AppendLine($"{topLevelFunctionLabel}:");
                 // top level function runs for specified number of iterations
                 // iteration count in x10

@@ -2,6 +2,20 @@
 
 这里用 AsmGen 生成 RISC-V 热循环，把它们链接成 nexus-am 裸机镜像，用 `configs/example/kmhv3.py --raw-cpt` 启动。每种 BTB 间距和分支类型、每种 pattern 的静态分支数、整组 RAS 深度各用一个镜像。每个测点先执行同一个内核预热，再用 `rdcycle` 读周期差。UART 输出、输入生成和预热都在计时区间外。
 
+## 第四轮 A · 默认配置和 M4 复测
+
+从 fork 的 `xs-kmhv3-frontend` 根目录运行。第四轮主扫描用 `round4.json`，一次覆盖 pattern、BTB、RAS 和 indirect。方向预测每点至少预热 96 个完整周期。独立的预热实验在五个测点分别测 12、24、48、96、192 个完整周期，每次从新进程开始，固定测量圈数和输入。M4 运行前关闭重负载应用，使用原生 arm64 Python、Xcode Command Line Tools 和新的输出路径。两次采集都保留七次原始样本。将 `m4` 整个目录以及 `m4-warm` 的汇总和原始样本带回。
+
+```sh
+git pull --rebase origin xs-kmhv3-frontend
+python3 XSGem5/run_native.py --profile XSGem5/round4.json --out XSGem5/results/round4/m4
+python3 XSGem5/warmup.py --out XSGem5/results/round4/m4-warm
+# 三方结果到齐后，安装 Matplotlib 的机器可以直接重画六张叠图
+python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 XSGem5/results/round4/m4 --out XSGem5/results/round4/comparison-3way
+```
+
+Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。以下早期轮次的目录与预算用于复现历史结果。
+
 ## 真机与跨平台叠图
 
 [打开 kmhv3 与 Zen 4 的四张叠图](results/comparison/README.md) · [Zen 4 测量记录](results/zen4/)
@@ -9,16 +23,16 @@
 **Mac mini M4** 用原生 arm64 Python 3 和 Xcode Command Line Tools 中的 `cc` 就能采数。汇编模板已在仓库中，AsmGen 和原生脚本使用相同模板。编译、计时和导出 CSV 均可离线进行。将机器置于空闲状态，从 fork 的 `xs-kmhv3-frontend` 分支根目录执行：
 
 ```sh
-python3 XSGem5/run_native.py --out XSGem5/results/m4
+python3 XSGem5/run_native.py --profile XSGem5/first-pass.json --out XSGem5/work/m4-first-pass
 ```
 
 **Linux x86-64 / AArch64** 需要 C 编译器、`taskset`，以及读取本线程用户态 `cycles`、`branch-misses` 的 perf 权限。选择空闲的物理核及 SMT 同胞。以下命令复用 node037 本轮的逻辑 CPU 22，结果写入新目录：
 
 ```sh
-python3 XSGem5/run_native.py --cpu 22 --out XSGem5/work/zen4-rerun
+python3 XSGem5/run_native.py --profile XSGem5/first-pass.json --cpu 22 --out XSGem5/work/zen4-rerun
 ```
 
-两种系统默认均使用第一轮的 JSON 配置，同一套代码计算预热和测量圈数、生成各 PC 的输入。每组编译一次，每次重复启动一个新进程，组内每点从一次预热进入一次测量，共重复 7 次。每个新输出目录里，`samples.csv` 保留逐次周期、校验和及计时字段，`measurements.csv` 选择周期排序居中的实测样本，同时保留其误预测数、有效重复数和离散度（MAD）。偶数个有效样本时取中间两个中周期较小的一次。`run.json` 记录机器、编译器、绑核方式、配置和源文件/二进制摘要。可用 `--profile`、`--only` 和 `--repeats` 调整实验。
+上面两条历史复现命令均指定第一轮的 JSON 配置，同一套代码计算预热和测量圈数、生成各 PC 的输入。每组编译一次，每次重复启动一个新进程，组内每点从一次预热进入一次测量，共重复 7 次。每个新输出目录里，`samples.csv` 保留逐次周期、校验和及计时字段，`measurements.csv` 选择周期排序居中的实测样本，同时保留其误预测数、有效重复数和离散度（MAD）。偶数个有效样本时取中间两个中周期较小的一次。`run.json` 记录机器、编译器、绑核方式、配置和源文件/二进制摘要。可用 `--profile`、`--only` 和 `--repeats` 调整实验。
 
 在 Linux，两个 PMU 事件属于同一个 pinned group，只计当前线程用户态。程序预热后清零、启用事件组，内核返回时立即停计数，要求事件实际运行时间等于启用时间。周期包含计时边界内少量调用和返回开销。`elapsed_ns` 还包括控制计数器的系统调用。x86 每次进程启动时另外用长依赖加法链同时读 TSC、PMU 和单调时钟，三个原始读数在 `clock-check.csv` 中。
 
@@ -60,7 +74,7 @@ python3 XSGem5/plot.py XSGem5/work/round1/measurements.csv --out XSGem5/work/rou
 | 曲线 | 横轴 | 纵轴与读法 |
 | --- | --- | --- |
 | BTB | 静态分支点数，多条线表示 PC 间距（字节） | 每圈 N−1 个前向 taken 加一处循环控制。周期除以 N × 圈数。平台的倒数给出有效 taken 吞吐。尺寸增加时，BTB、取指块边界和 I-cache 都可能改变曲线。 |
-| Pattern | 每个分支 PC 的重复序列长度，不同曲线使用不同数量的静态 PC | 每个 PC 读取自己的 32 位数组。画打乱序列的 cycles / 测试分支，以及相对全零输入的差值。分母只计测试分支。数组寻址、循环分支和 `slt/mul` 回绕的执行时间也在周期内。 |
+| Pattern | 每个分支 PC 的重复序列长度，不同曲线使用不同数量的静态 PC | 每个 PC 读取自己的 32 位数组。画打乱序列的 cycles / 测试分支，以及相对全零输入的差值。分母只计测试分支。数组寻址、循环分支和下标回绕的执行时间也在周期内。 |
 | 误预测恢复 | 同一组 pattern 长度和静态 PC 数 | 把独立打乱的 50% taken 序列与可预测的交替序列配对，两者执行同样多的条件自增。用周期差除以提交的条件误预测数之差，得到该负载下的有效 cycles / 额外误预测。 |
 | RAS | 嵌套深度 D | 每圈进入 D 个不同的 callee 再逐层返回。周期除以 D × 圈数，覆盖 call、ret、非叶函数的栈存取和外层循环。并列给出 ROI 内实际 return miss 比例。 |
 

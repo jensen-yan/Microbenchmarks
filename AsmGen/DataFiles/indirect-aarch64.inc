@@ -27,9 +27,13 @@
     cmp x4, x2
     csel x4, x1, x4, eq
     subs x0, x0, #1
+.if \sites * (48 + 16 * \targets) + 32 <= 1048576
+    b.ne 0b
+.else
     b.eq 3f
     b 0b
 3:
+.endif
     mov x0, x3
     ret
 .endm

@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Measure isolated shuffled patterns at exact warmup lengths with a fixed ROI."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import struct
+
+import run
+import run_native
+from run_native import write_csv
+from verify_layout import symbol_addresses
+
+# Cover the old 16-PC cliff, a capacity-limited point and the long 1/4-PC curves.
+POINTS = ((1, 8192), (4, 2048), (4, 4096), (16, 1024), (16, 2048))
+LAPS = (12, 24, 48, 96, 192)
+
+
+def probe_cases(profile, kind, spacing, counts):
+    rows, declarations, _ = run.cases(profile, kind, spacing, counts)
+    row, = rows
+    sites, length = row["sites"], row["length"]
+    declarations.append(f'volatile uint32_t probe_warm_iters = {row["warm_iters"]}u;')
+    call = (f'pattern(0, branchhist{sites}, {sites}, {length}, SHUFFLED, '
+            f'{profile["pattern"]["seed"]}u, probe_warm_iters, {row["iters"]}u);')
+    return rows, declarations, [call]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out", required=True, type=Path, help="new directory")
+    p.add_argument("--gem5", type=Path, help="run default kmhv3 instead of native")
+    p.add_argument("--am", type=Path, default=run.REPO.parent / "nexus-am")
+    p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--cpu", type=int, help="Linux logical CPU, with contention checks")
+    args = p.parse_args()
+    root = args.out.resolve()
+    root.mkdir(parents=True)
+    if args.gem5:
+        args.gem5 = args.gem5.resolve()
+        args.binary = args.gem5 / "build/RISCV/gem5.fast"
+        env = dict(os.environ, AM_HOME=str(args.am.resolve()), GEM5_HOME=str(args.gem5),
+                   GEM5_INCLUDE=str(args.gem5 / "include"), DOTNET_CLI_HOME=str(root),
+                   DOTNET_CLI_TELEMETRY_OPTOUT="1")
+        dll = root / "generator/AsmGen.dll"
+        run.logged(["dotnet", "build", run.REPO / "AsmGen", "-c", "Release", "-o", dll.parent,
+                    "-p:NuGetAudit=false"], root, env, root / "dotnet.log")
+    reference = json.loads((run.HERE / "round4.json").read_text())
+    summary, pending, samples, images = [], [], [], []
+    for sites, length in POINTS:
+        addresses = set()
+        for laps in LAPS:
+            path = root / f"p{sites}-l{length}-w{laps}"
+            path.mkdir()
+            profile = dict(reference, warm_ops=1, pattern=dict(reference["pattern"], sites=[sites],
+                           lengths=[length], min_warm_laps=laps, variants=["shuffled"]))
+            spec = path / "profile.json"
+            spec.write_text(json.dumps(profile, indent=2) + "\n")
+            if args.gem5:
+                job, = run.series(profile, ["pattern"])
+                directory, rows = run.build(job, profile, dll, path, env, probe_cases)
+                symbols = symbol_addresses(directory / "build/frontend-riscv64-xs.elf")
+                binary = bytearray((directory / "build/frontend-riscv64-xs.bin").read_bytes())
+                offset = symbols["probe_warm_iters"] - symbols["_start"]
+                if struct.unpack_from("<I", binary, offset)[0] != length * laps:
+                    raise ValueError("Unexpected initial warmup count in raw image")
+                digest = hashlib.sha256(binary).hexdigest()
+                struct.pack_into("<I", binary, offset, 0)
+                normalized = hashlib.sha256(binary).hexdigest()
+                addresses.add(normalized)
+                images.append(dict(sites=sites, length=length, laps=laps, image_sha256=digest,
+                                   normalized_sha256=normalized, word_offset=offset,
+                                   loop_pc=hex(symbols[f"branchhist{sites}_loop"])))
+                pending.append((directory, rows))
+            else:
+                out = path / "native"
+                cmd = ["--only", "pattern",
+                       "--out", out, "--profile", spec]
+                if args.cpu is not None:
+                    cmd += ["--cpu", str(args.cpu), "--quiet-log", path / "scheduler.csv"]
+                run_native.main(list(map(str, cmd)), case_builder=probe_cases)
+                with (out / "measurements.csv").open() as f:
+                    summary.extend(csv.DictReader(f))
+                with (out / "samples.csv").open() as f:
+                    samples.extend(csv.DictReader(f))
+        if len(addresses) > 1:
+            raise ValueError(f"Hot loop or data moved at {sites} x {length}: {addresses}")
+    if args.gem5:
+        write_csv(root / "images.csv", images)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for rows in pool.map(lambda job: run.simulate(job, args, env), pending):
+                summary.extend(rows)
+    if samples:
+        write_csv(root / "samples.csv", samples)
+    write_csv(root / "measurements.csv", summary)
+
+
+if __name__ == "__main__":
+    main()

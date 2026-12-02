@@ -97,21 +97,24 @@ def collect(stdout, rows, repeat):
     return samples, clocks
 
 
-def main():
+def main(argv=None, case_builder=cases):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", required=True, type=Path, help="new results directory")
-    p.add_argument("--profile", default=HERE / "first-pass.json", type=Path)
+    p.add_argument("--profile", default=HERE / "round4.json", type=Path)
     p.add_argument("--only", choices=FAMILIES, nargs="+")
     p.add_argument("--repeats", type=int, default=7, help="independent process runs per series")
     p.add_argument("--cpu", type=int, help="Linux logical CPU (required on Linux)")
+    p.add_argument("--quiet-log", type=Path, help="Linux: log per-process core load and retry busy samples")
     p.add_argument("--cc", default=os.getenv("CC", "cc"))
-    args = p.parse_args()
+    args = p.parse_args(argv)
     darwin = sys.platform == "darwin"
     arch = {"x86_64": "amd64", "aarch64": "aarch64", "arm64": "aarch64"}.get(platform.machine())
     if not arch or not (sys.platform == "linux" or (darwin and arch == "aarch64")):
         p.error("Use Linux x86-64/AArch64 or native arm64 Python on Apple silicon")
     if args.repeats < 1 or args.repeats % 2 != 1:
         p.error("Choose a positive odd repeat count for the median")
+    if args.quiet_log and (darwin or args.quiet_log.exists()):
+        p.error("--quiet-log requires Linux and a new log file")
     if darwin and args.cpu is not None:
         p.error("--cpu requires Linux affinity support")
     if not darwin and args.cpu not in os.sched_getaffinity(0):
@@ -150,7 +153,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="cnc-frontend-") as tmp:
         root = Path(tmp)
         for name, kind, spacing, counts in jobs:
-            rows, decl, calls = cases(profile, kind, spacing, counts)
+            rows, decl, calls = case_builder(profile, kind, spacing, counts)
             (root / "cases.h").write_text("\n".join(decl) + "\n")
             (root / "run_cases.inc").write_text("static void run_cases(void) {\n" +
                                                 "\n".join(calls) + "\n}\n")
@@ -166,7 +169,11 @@ def main():
             cmd = [exe] if darwin else ["taskset", "-c", str(args.cpu), exe]
             runs = []
             for repeat in range(1, args.repeats + 1):
-                stdout = subprocess.check_output(cmd, text=True)
+                if args.quiet_log:
+                    from quiet_cpu import measured
+                    stdout = measured(cmd, args.cpu, args.quiet_log, name, repeat)
+                else:
+                    stdout = subprocess.check_output(cmd, text=True)
                 samples, freq = collect(stdout, rows, repeat)
                 raw.extend(samples)
                 runs.append(samples)
