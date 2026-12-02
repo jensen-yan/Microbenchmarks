@@ -35,6 +35,8 @@ def main():
     p.add_argument("--gem5", type=Path, help="run default kmhv3 instead of native")
     p.add_argument("--am", type=Path, default=run.REPO.parent / "nexus-am")
     p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--extended", action="store_true", help="384/768 periods on three slowly learning points")
+    p.add_argument("--repeats", type=int, default=7, help="native independent repeats (odd)")
     p.add_argument("--cpu", type=int, help="Linux logical CPU, with contention checks")
     args = p.parse_args()
     root = args.out.resolve()
@@ -50,9 +52,10 @@ def main():
                     "-p:NuGetAudit=false"], root, env, root / "dotnet.log")
     reference = json.loads((run.HERE / "round4.json").read_text())
     summary, pending, samples, images = [], [], [], []
-    for sites, length in POINTS:
-        addresses = set()
-        for laps in LAPS:
+    points = ((1, 8192), (4, 4096), (16, 2048)) if args.extended else POINTS
+    for sites, length in points:
+        normalized_hashes = set()
+        for laps in ((384, 768) if args.extended else LAPS):
             path = root / f"p{sites}-l{length}-w{laps}"
             path.mkdir()
             profile = dict(reference, warm_ops=1, pattern=dict(reference["pattern"], sites=[sites],
@@ -70,7 +73,7 @@ def main():
                 digest = hashlib.sha256(binary).hexdigest()
                 struct.pack_into("<I", binary, offset, 0)
                 normalized = hashlib.sha256(binary).hexdigest()
-                addresses.add(normalized)
+                normalized_hashes.add(normalized)
                 images.append(dict(sites=sites, length=length, laps=laps, image_sha256=digest,
                                    normalized_sha256=normalized, word_offset=offset,
                                    loop_pc=hex(symbols[f"branchhist{sites}_loop"])))
@@ -78,7 +81,7 @@ def main():
             else:
                 out = path / "native"
                 cmd = ["--only", "pattern",
-                       "--out", out, "--profile", spec]
+                       "--out", out, "--profile", spec, "--repeats", str(args.repeats)]
                 if args.cpu is not None:
                     cmd += ["--cpu", str(args.cpu), "--quiet-log", path / "scheduler.csv"]
                 run_native.main(list(map(str, cmd)), case_builder=probe_cases)
@@ -86,8 +89,8 @@ def main():
                     summary.extend(csv.DictReader(f))
                 with (out / "samples.csv").open() as f:
                     samples.extend(csv.DictReader(f))
-        if len(addresses) > 1:
-            raise ValueError(f"Hot loop or data moved at {sites} x {length}: {addresses}")
+        if len(normalized_hashes) > 1:
+            raise ValueError(f"Probe images differ outside the warmup word at {sites} x {length}")
     if args.gem5:
         write_csv(root / "images.csv", images)
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:

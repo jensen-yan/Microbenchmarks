@@ -127,7 +127,8 @@ def main(argv=None, case_builder=cases):
     if not jobs or len({job[0] for job in jobs}) != len(jobs):
         p.error("Select a nonempty profile with distinct series")
     if darwin:
-        model = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+        brand = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True)
+        model = brand.stdout.strip() or platform.machine()
     else:
         model = next((l.split(":", 1)[1].strip() for l in Path("/proc/cpuinfo").read_text().splitlines()
                       if l.startswith("model name")), platform.machine())

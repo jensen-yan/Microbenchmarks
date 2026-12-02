@@ -4,7 +4,7 @@
 
 ## 第四轮 A · 默认配置和 M4 复测
 
-从 fork 的 `xs-kmhv3-frontend` 根目录运行。第四轮主扫描用 `round4.json`，一次覆盖 pattern、BTB、RAS 和 indirect。方向预测每点至少预热 96 个完整周期。独立的预热实验在五个测点分别测 12、24、48、96、192 个完整周期，每次从新进程开始，固定测量圈数和输入。M4 运行前关闭重负载应用，使用原生 arm64 Python、Xcode Command Line Tools 和新的输出路径。两次采集都保留七次原始样本。将 `m4` 整个目录以及 `m4-warm` 的汇总和原始样本带回。
+从 fork 的 `xs-kmhv3-frontend` 根目录运行。第四轮主扫描用 `round4.json`，一次覆盖 pattern、BTB、RAS 和 indirect。方向预测每点至少预热 96 个完整周期。独立的预热实验在五个测点分别测 12、24、48、96、192 个完整周期，每次从新进程开始，固定测量圈数和输入。M4 运行前关闭重负载应用，使用原生 arm64 Python、Xcode Command Line Tools 和新的输出路径。两次采集默认每点七次。若出现 `Unstable calibration`，保留该次原始样本，改用空目录和 `--repeats 43` 重试；两条采集命令都接受这个参数。将 `m4` 整个目录以及 `m4-warm` 的汇总和原始样本带回。
 
 ```sh
 git pull --rebase origin xs-kmhv3-frontend
@@ -14,7 +14,7 @@ python3 XSGem5/warmup.py --out XSGem5/results/round4/m4-warm
 python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 XSGem5/results/round4/m4 --out XSGem5/results/round4/comparison-3way
 ```
 
-Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。以下早期轮次的目录与预算用于复现历史结果。
+Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。对仍在学习的三个点，在同一条预热命令中加 `--extended`、指定新目录，可加测 384、768 圈。以下早期轮次的目录与预算用于复现历史结果。
 
 ## 真机与跨平台叠图
 
