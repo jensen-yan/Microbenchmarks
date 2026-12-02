@@ -1,0 +1,82 @@
+{
+  "started_utc": "2026-12-02T03:35:01.129000+00:00",
+  "host": "yanyuedeMac-mini.local",
+  "model": "Apple M4",
+  "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "arch": "aarch64",
+  "cpu": null,
+  "placement": "interactive QoS",
+  "timer": "monotonic_raw_ns * calibrated GHz",
+  "misses": null,
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "repeats": 7,
+  "selected": [
+    "indirect"
+  ],
+  "profile": {
+    "indirect": {
+      "sites": [
+        1,
+        4,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024
+      ],
+      "targets": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ],
+      "history_targets": [
+        2,
+        4
+      ],
+      "lengths": [
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        4096,
+        8192
+      ],
+      "seed": 124871
+    },
+    "warm_ops": 16384,
+    "measure_ops": 32768,
+    "min_warm_laps": 12,
+    "min_measure_laps": 8
+  },
+  "binaries": {
+    "indirect-cyclic-1": "6e558d5a75063bef1224dc44cc5b71fd6d73ed6990539b9f9366c4dac1ad65fc",
+    "indirect-cyclic-2": "91a99dce7c35abf59f52831dcbd9b06869fb9dc68ead2c9e3c0d98912dde7c32",
+    "indirect-cyclic-4": "2214996d402d486852b297b5e1b9c25f5ad5f3460dabbeb0df17cd58f973285c",
+    "indirect-cyclic-8": "fc37a05bccc210d8382c189fd2ac19a32b6380c563de08c687d8b1d3a465147c",
+    "indirect-cyclic-16": "ec55936d3e67d15f71e528fc047a90ca1ff0e9e3580c8297ce37bccd58ce0fc1",
+    "indirect-history-2": "0956d93afdafe1bc655111e4bf377deeed8a293f768fff247ccbc5fd343855ff",
+    "indirect-history-4": "e45dd0170135c37ee26956be1245ffcec12aec6980c37119c696f21d9d91c6f8"
+  },
+  "source_sha256": {
+    "XSGem5/run_native.py": "6854b7ffc5fdac70945f22771122c640fa961e26adad54b9287cd4f2ee6596d4",
+    "XSGem5/run.py": "2eb5f1804d0eaa4dca286a7c0b690d70db8b89240ab21c30d5bc58266d5d5da4",
+    "XSGem5/pattern.h": "fa001c5335020608353d1d2df69cdee2a875dffc8625f4a7c18b835ffe6efc6c",
+    "XSGem5/native/main.c": "b5399a7aa3e0a32ab86eff196d47b40b13ee7c37b26c6ea5472c7ace12cf8649",
+    "XSGem5/native/timing.h": "1f17f5157c98e9a7e37a2b242b6eb7fe4b8390c3c3c1fed6c9fb1bffb05f644c",
+    "XSGem5/native/calibrate.S": "e254811eefe3e4fc2bcf088ce125465d9b55d50a9b7c5857446dba1e1a20c731",
+    "AsmGen/DataFiles/frontend-aarch64.inc": "67fdcce75f9297b95b79c8e9365e7e2ad52f3fa22d176d321bf217f51a9edb0f",
+    "XSGem5/indirect.py": "eb65871c57ad3e6a19db915c27993c97c4b3613e975444da72774d65f53991cc",
+    "XSGem5/indirect.h": "1a828a45a135046d624e60a27a14ec98a8fb847abdc1ed874c1857fbf9b7209b",
+    "AsmGen/DataFiles/indirect-aarch64.inc": "3fd9ccf87efb9ee11f2bd2e331cc8a178cb6fe6a8105040d84374b79d0667729"
+  },
+  "calibration_floor_ghz": 3.9749490000000005
+}
