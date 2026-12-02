@@ -4,7 +4,9 @@
 
 ## 第四轮 A · 默认配置和 M4 复测
 
-从 fork 的 `xs-kmhv3-frontend` 根目录运行。第四轮主扫描用 `round4.json`，一次覆盖 pattern、BTB、RAS 和 indirect。方向预测每点至少预热 96 个完整周期。独立的预热实验在五个测点分别测 12、24、48、96、192 个完整周期，每次从新进程开始，固定测量圈数和输入。M4 运行前关闭重负载应用，使用原生 arm64 Python、Xcode Command Line Tools 和新的输出路径。两次采集默认每点七次。若出现 `Unstable calibration`，保留该次原始样本，改用空目录和 `--repeats 43` 重试；两条采集命令都接受这个参数。将 `m4` 整个目录以及 `m4-warm` 的汇总和原始样本带回。
+第四轮主扫描用 `round4.json`，一次覆盖 pattern、BTB、RAS 和 indirect 共 261 点。方向预测每点至少预热 96 个完整周期。独立预热从 12 圈开始，在五个测点逐点加倍，每档从新进程开始并固定测量圈数和输入。[第四轮分析](results/analysis-round4.md) · [kmhv3 与 Zen 4 叠图](results/round4/comparison/)
+
+M4 从 fork 的 `xs-kmhv3-frontend` 仓库根目录运行。运行前关闭重负载应用，使用原生 arm64 Python、Xcode Command Line Tools 和尚不存在的输出目录。两次采集默认每点七次。若出现 `Unstable calibration`，保留失败档的 `samples.csv`，改用另一个尚不存在的目录，并在对应采集命令加 `--repeats 43` 重试。独立预热失败档的原始样本在 `p<PC数>-l<周期长度>-w<预热圈数>/native/` 下。采集成功后带回整个 `m4` 和 `m4-warm` 目录。如果用其他目录名重试，将成功结果放到以下路径再画图，便于使用预设图例。
 
 ```sh
 git pull --rebase origin xs-kmhv3-frontend
@@ -12,6 +14,12 @@ python3 XSGem5/run_native.py --profile XSGem5/round4.json --out XSGem5/results/r
 python3 XSGem5/warmup.py --until-stable --out XSGem5/results/round4/m4-warm
 # 三方结果到齐后，安装 Matplotlib 的机器可以直接重画六张叠图
 python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 XSGem5/results/round4/m4 --out XSGem5/results/round4/comparison-3way
+```
+
+第四轮新 M4 数据到齐前，以下命令可用已提交的两机 CSV 重画六张叠图。历史 M4 的 BTB 与 RAS 叠图单列在 [archived-m4](results/round4/archived-m4/)。
+
+```sh
+python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 --out XSGem5/results/round4/comparison
 ```
 
 Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。对仍在学习的三个点，在同一条预热命令中加 `--extended`、指定新目录，可加测 384、768 圈。独立实验生成 `convergence.csv`。比较最后两档相差一倍的预热量：每分支周期变化和两档的原生采样 MAD 均须小于等于 0.10 拍或末档周期的 2%（取较大值），有 PMU 时还要求错误率变化不超过 0.5 个百分点。Mac 命令中的 `--until-stable` 会逐点加倍，到至少 96 圈且连续两次加倍都平稳后停止，默认最多 1,536 圈，并保留上限处的判定。未通过的点可用 `--points 1x8192 4x4096 --laps 768 1536` 单独复测。对同机相同布局、不同预热档的汇总 CSV，使用 `python3 XSGem5/check_warmup.py 文件1 文件2 --out convergence.csv` 可合并判定；输入中各档应互不重复。主扫描的 96 圈提供统一预算，表中尚在学习的点用独立实验判读。以下早期轮次的目录与预算用于复现历史结果。

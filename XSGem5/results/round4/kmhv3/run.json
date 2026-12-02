@@ -1,0 +1,24 @@
+{
+  "gem5": "87f1bc59026ce74191116d75b963b80ba7d8bec1",
+  "nexus_am": "1f5522a67fa5be1d93180bccbc4330681144db30",
+  "microbenchmarks": "0ff110f2d944ff5269b36c4728da85b2bf5cd9d7",
+  "selected": [
+    "btb",
+    "pattern",
+    "ras",
+    "indirect"
+  ],
+  "binary": "gem5.fast",
+  "binary_sha256": "8b386b2cdeb636d10f7e28960f682f7c28109a0c4e7ab6c8cde52bf0848fb43b",
+  "config": "configs/example/kmhv3.py --raw-cpt --disable-difftest --warmup-insts-no-switch=0 --maxinsts=0 --generic-rv-cpt=<image>",
+  "source_note": "Built from 0ff110f2 with the round-four kernel changes later committed in 48cb295. images.csv hashes the actual raw images.",
+  "kernel_source_sha256": {
+    "AsmGen/tests/BranchHistoryTest.cs": "975079d483ee7d819b89b104067665b498845988ca374ad2d638a8f168aa9fe5",
+    "AsmGen/tests/BtbTest.cs": "4bbdcac7436271e6909ad3da9cde13b0ec6683c21d52759510062ca228e7dfe6",
+    "AsmGen/tests/ReturnStackTest.cs": "9bb45212e06955219dd4354f1650adbccdc89e908532da2dfe236dd995b56e52",
+    "AsmGen/DataFiles/indirect-riscv.inc": "a5f6736bdfc412057d706d2e0e0f0aede39e7c539e6abca38fd6024cc2d4fe88",
+    "XSGem5/guest.c": "46c4fc4ef481c8f8cf3632dbde9ea6ccbea0cf6cbbed8e441babfea4d11d8235",
+    "XSGem5/pattern.h": "fa001c5335020608353d1d2df69cdee2a875dffc8625f4a7c18b835ffe6efc6c",
+    "XSGem5/indirect.h": "1a828a45a135046d624e60a27a14ec98a8fb847abdc1ed874c1857fbf9b7209b"
+  }
+}

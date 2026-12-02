@@ -1,0 +1,7 @@
+btb-unconditional-4: 78084 forward branches, 0 direct relays
+btb-unconditional-16: 78084 forward branches, 0 direct relays
+btb-unconditional-64: 78084 forward branches, 3 direct relays
+btb-conditional-4: 78084 forward branches, 0 direct relays
+btb-conditional-16: 78084 forward branches, 0 direct relays
+btb-conditional-64: 78084 forward branches, 3 direct relays
+ras: 544 aligned callees
