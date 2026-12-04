@@ -1,129 +1,206 @@
-# AsmGen 前端微基准：XS GEM5 与真机
+# XiangShan Kunminghu v3 前端微基准对比（kmhv3 vs Zen 4 vs Apple M4）
 
-这里用 AsmGen 生成 RISC-V 热循环，把它们链接成 nexus-am 裸机镜像，用 `configs/example/kmhv3.py --raw-cpt` 启动。每种 BTB 间距和分支类型、每种 pattern 的静态分支数、整组 RAS 深度各用一个镜像。每个测点先执行同一个内核预热，再用 `rdcycle` 读周期差。UART 输出、输入生成和预热都在计时区间外。
+本目录基于 Chips and Cheese 的 [AsmGen](../AsmGen/) 移植并校正了 RISC-V 前端微基准，在 **kmhv3（XS GEM5 默认配置）**、**AMD Zen 4（EPYC 9684X）** 与 **Apple M4** 三台平台上完成了第四轮完整扫描（每机 261 点：BTB 96、Pattern 81、Indirect 67、RAS 17）及 Two-taken 专题测试。
 
-## 第四轮 A · 默认配置和 M4 复测
+> **口径提示**：
+> - **kmhv3**：XS GEM5 默认配置（S1 `uBTB 32` + `AheadBTB 1K/4-way` + `MicroTAGE`；S2 `MBTB 8K` + `主 TAGE 8×4K`；S3 `MGSC` + `ITTAGE 2K` + `RAS 16+32`），计时来自 guest `rdcycle`，误预测统计提交条件/返回/间接分支。
+> - **Zen 4**：安静物理核 + 空闲 SMT 同胞，每点独立进程重复 7 次取中位数（pattern 额外做了 31 次复核），使用用户态 pinned PMU。
+> - **Apple M4**：仅做前后校频的墙钟周期估算（每点 43 次重复筛选），**无硬件误预测计数**，且独立预热只测到 192 圈；仅作周期趋势参照。
+> - 第四轮已修正旧 RV64 循环下标的 3 拍乘法依赖（1 PC × 长度 8 从 5.24 降到 3.15 拍，与 Zen 4 3.01 / M4 3.01 基本拉平），并补齐独立加倍预热，因此历史轮次中“短序列多 2 拍”和“TAGE 容量小 4 倍”两个测试偏差已消除。
 
-第四轮主扫描用 `round4.json`，一次覆盖 pattern、BTB、RAS 和 indirect 共 261 点。方向预测每点至少预热 96 个完整周期。独立预热从 12 圈开始，在五个测点逐点加倍，每档从新进程开始并固定测量圈数和输入。[第四轮分析](results/analysis-round4.md) · [第四轮三方叠图](results/round4/comparison-3way/) · [M4 采集记录](results/round4/m4/NOTES.md)
+---
 
-在 M4 上复测时，从 fork 的 `xs-kmhv3-frontend` 仓库根目录运行。运行前关闭重负载应用，使用原生 arm64 Python、Xcode Command Line Tools 和尚不存在的输出目录。两次采集默认每点七次。若出现 `Unstable calibration`，保留失败档的 `samples.csv`，换用新的输出目录，并在对应采集命令加 `--repeats 43` 重试。独立预热失败档的原始样本在 `p<PC数>-l<周期长度>-w<预热圈数>/native/` 下。保留完整的 `m4` 和 `m4-warm` 目录。
+## 核心结论速览
+
+| 维度 | kmhv3（GEM5 默认） | Zen 4（EPYC 9684X） | Apple M4（估频计时） | 核心差异判断 |
+| --- | --- | --- | --- | --- |
+| **BTB 快速层（16B 链 1 拍范围）** | **128** 分支（192 起掉到 2.00 拍） | **2,048** 分支（1.04 拍） | **192** 分支维持 **0.50 拍**（2-taken） | **明显短板**：AheadBTB 索引在 16B 等间距下仅用到 32/256 组，浪费 7/8 空间 |
+| **BTB 大容量层（16B / 64B）** | 16B 有效 **8K**；64B 折半为 **4K** | 约 **8K**（16B 在 8K→12K 溢出） | 16B 至 **32K** 仍仅 2.6–3.0 拍 | 大 BTB 容量与 **Zen 4 持平**、小于 M4；溢出后无条件跳转 5 拍优于 Zen 4 的 12 拍（predecode 更快），条件分支均约 16–19 拍 |
+| **方向预测（TAGE 长序列）** | `16×2048` 384 圈达 0.03%；`1×8192` / `4×4096` 1536 圈仍剩 **9.3% / 6.4%** | `1×8192` / `4×4096` 12–192 圈稳在 **0.017%**；多 PC 点独立启动有波动 | `16×2048→4096` 额外周期 0.38→4.42 | **真实短板**：不是固定倍数容量差，而是长序列上**学习收敛极慢 + 有限表冲突** |
+| **误预测恢复成本** | **25.27** 拍/额外错误（`16×8192`） | **26.75** 拍/额外错误（`16×8192`） | 无 PMU 计数 | **基本持平**，不算短板 |
+| **RAS 返回栈深度** | **16 层**（2.07 拍）；17 层起每圈必错 | **32 层**（4.04 拍）；36 层起变慢 | 18 层略慢（2.27 拍），**48→64 层**才大幅掉速 | **明显短板**：committed stack 仅 16 项（浅层更快源于 RV64 显式保存 `ra`） |
+| **间接分支（ITTAGE）** | 单站短历史 **4.64 拍**；多站 `16×64` **12.23 拍**（36.9% 错） | 单站短历史 15.01 拍；`16×64` **4.64 拍** | 单站短历史 **3.05 拍**；`16×64` **4.45 拍** | **明显短板**：2048 项直接映射 + 最大历史 32，在 `sites × targets ≈ 1024` 处冲突爆发 |
+| **Two-taken（实验特性）** | 双开 PairTAGE + two-fetch 可达 **0.52–0.57 拍** | 全组合均约 **1.02–1.04 拍** | cond/jump 组合 **0.53 拍** | 条件/直接跳转链可追平 M4 峰值，但纯 `jal`/间接跳转受后端单 `IntJp` 口限制，且限 64B 取指窗 |
+
+详细数据与单轮完整归因见：[第四轮完整分析](results/analysis-round4.md) · [Two-taken 专题分析](results/analysis-two-taken.md) · [第三轮消融分析](results/analysis-round3.md)
+
+---
+
+## 1. BTB：Taken 吞吐与容量层级
+
+![BTB 三方对比：无条件与条件链在 4B / 16B / 64B 间距下的周期表现](results/round4/comparison-3way/btb.svg)
+
+| 16B 无条件链（cycles/branch） | 128 点 | 192 点 | 256 点 | 2,048 点 | 4,096 点 | 8,192 点 | 12,288 点 | 16,384 点 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **kmhv3** | **1.01** | **2.00** | 2.00 | 2.00 | 2.00 | **2.50** | **5.00** | 5.00 |
+| **Zen 4** | 1.01 | 1.01 | 1.01 | **1.04** | 1.61 | **2.16** | **9.49** | 12.00 |
+| **Apple M4** | **0.50** | **0.50** | 1.25 | 2.12 | 2.12 | 2.12 | 2.13 | 3.55 |
+
+| 16B 条件链（cycles/branch） | 128 点 | 192 点 | 2,048 点 | 4,096 点 | 8,192 点 | 12,288 点 | 16,384 点 | 32,768 点 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **kmhv3** | **1.00** | **2.00** | 2.00 | 2.00 | **2.50** | **16.00** | 16.00 | 16.00 |
+| **Zen 4** | 1.01 | 1.01 | 1.05 | 1.58 | **2.28** | **14.74** | 18.85 | 18.86 |
+| **Apple M4** | 0.70 | 0.72 | 1.16 | 2.35 | 2.42 | 2.42 | 2.53 | 2.61 |
+
+**差异解读**：
+- **S1 快速层差距约 16 倍（AheadBTB 组冲突）**：16B 间距链上，kmhv3 在 `128→192` 从 1.01 拍跳到 2.00 拍，而 Zen 4 到 2,048 点仍维持 1.04 拍。原因是 AheadBTB（1,024 项 / 4-way / 256 sets）按 `PC >> 1` 取低 8 位作索引并异或 4 位方向历史；16B 步长只踩到 32 个 set（`32 × 4 = 128` 项），连续 taken 时方向历史低位为常量无法打散，导致 S1 频繁 miss、退回 S2 MBTB 产生每分支 1 拍 override 气泡。64B 间距同理在 `32→64` 掉到 2 拍。
+- **S2 大容量层与 Zen 4 持平（8K 级），小于 M4**：MBTB 按 64B 右移索引（双 SRAM 各 `1024 sets × 4 ways`），16B 链可均匀用满全部 **8,192 项**，与 Zen 4（同样在 `8,192→12,288` 溢出）处于同一档；但在 **64B 等间距链**下因固定命中单个 SRAM，MBTB 有效容量折半为 **4,096 项**（64B 条件链 `4,096→8,192` 从 5.00 跳到 16.00 拍）。M4 在 16B 条件链上直至 32,768 点仍仅 2.61 拍，末级覆盖明显更大。
+- **大足迹反转需分分支类型看**：超出 8K BTB 后，16B **无条件**链 kmhv3 稳在 **5.00 拍**（前端 predecode 即可重定向），显著优于 Zen 4 的 12.00 拍；但 16B **条件**链 BTB miss 需等执行端重定向，kmhv3 掉到 **16.00 拍**，与 Zen 4（14.7–18.9 拍）接近。
+- **4B 间距备注**：AArch64 指令宽 4B，4B 间距目标恰为下一条指令；kmhv3 的 4B 链在 96 点起受同一 32B 块超过 4 条分支（MBTB 4-way）影响而陡升，跨平台对比以 **16B** 为主。
+
+---
+
+## 2. 方向预测（TAGE）：长序列学习速度与预热收敛
+
+![方向预测主扫描三方对比（96 圈统一预算）](results/round4/comparison-3way/pattern.svg)
+
+主扫描（每点至少预热 96 圈）显示，第三轮出现的 `16 PC × 1,024` 拐点已消失（额外误预测降至 0.061%）。为区分“容量上限”与“训练未收敛”，对 7 个代表点做了独立进程的加倍预热实验：
+
+![独立加倍预热收敛曲线（kmhv3 / Zen 4 / M4）](results/round4/warmup.svg)
+
+| 测点（静态 PC × 每 PC 周期） | kmhv3 12 圈 | kmhv3 96 圈 | kmhv3 384 圈 | kmhv3 1,536 圈 | Zen 4 独立加倍末档（停档圈数） |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `4 PC × 2,048` | 2.351% | 0.143% | —（192 圈平稳 0.148%） | — | 1.639%（1,536 圈） |
+| `16 PC × 1,024` | 7.992% | **0.017%** | —（192 圈平稳 0.017%） | — | 4.379%（1,536 圈，未收敛） |
+| `16 PC × 2,048` | 23.463% | 10.491% | **0.033%** | **0.026%** | 7.429%（1,536 圈，未收敛） |
+| `1 PC × 8,192` | 14.369% | 13.120% | 11.064% | **9.300%**（仍在降） | **0.017%**（96 圈平稳，12 圈即 0.012%） |
+| `4 PC × 4,096` | 14.020% | 9.711% | 8.022% | **6.358%**（仍在降） | **0.017%**（192 圈平稳，48 圈即 0.038%） |
+| `16 PC × 4,096` | — | 26.210% | —（192 圈 23.522%） | — | 主扫描 31 次复核 P10–P90 为 0.27%–29.04% |
+
+![Zen 4 31 次独立复核的 pattern 误预测分布](results/round4/pattern-spread.svg)
+
+**差异解读**：
+- **“容量小 4 倍”不成立**：`16 PC × 1,024` 在 48 圈即降到 0.031%，`16 PC × 2,048` 在 384 圈降到 0.033%（1,536 圈 0.026%），说明中等规模只是训练预算不足，并未到容量顶。
+- **长序列学习收敛显著慢于 Zen 4**：在 `1 PC × 8,192` 与 `4 PC × 4,096` 上，Zen 4 在 12–48 圈就几乎学会、96–192 圈稳在 0.017%，而 kmhv3 跑满 1,536 圈仍有 **9.30% / 6.36%** 误预测且仍在缓慢下降。结合第三轮消融（同历史长度 397 的 `UpperBound` 仅 0.01%、主 TAGE 组数 ×4 后错误率大幅下降），可确认瓶颈不在历史长度上限，而在**有限表冲突与学习/替换收敛效率**。
+- **Zen 4 多 PC 点存在显著波动**：空闲核 31 次复核显示，Zen 4 在 `16 PC × 4,096` 上 P10–P90 横跨 0.27%–29.04%，且独立启动的 `16 PC × 1,024 / 2,048` 跑满 1,536 圈仍留有 4.4%–7.4% 误预测（此时 kmhv3 反而更稳）。因此不能用 Zen 4 的单个多 PC 点去算固定倍数差。
+
+---
+
+## 3. 误预测恢复成本
+
+![误预测恢复成本三方对比：上排为打乱相对交替的额外周期，下排为单次额外误预测代价](results/round4/comparison-3way/recovery.svg)
+
+**差异解读**：
+- 在共同高误预测点 `16 PC × 8,192`（额外误预测率 kmhv3 43.14% vs Zen 4 44.37%），单位误预测代价分别为 **kmhv3 25.27 拍** 与 **Zen 4 26.75 拍**，两者基本持平，**后端恢复延迟不是 kmhv3 的短板**。
+- 该指标由配对的 `shuffled − alternating` 周期差除以额外误预测数得到（额外误预测 ≥ 10% 才计算），包含了该负载暴露的访存和流水线排空成本，口径不同于硬件手册中的最小重定向延迟。M4 仅参与上排额外周期对比。
+
+---
+
+## 4. RAS：函数调用返回栈
+
+![RAS 返回栈三方对比：不同嵌套深度下的 cycles/(call+ret) 与返回误预测率](results/round4/comparison-3way/ras.svg)
+
+| 嵌套深度 D（cycles/call+ret） | 1 | 8 | 16 | 17 | 18 | 24 | 32 | 36 | 48 | 64 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **kmhv3** | 3.00 | 2.13 | **2.07** | **3.71** | **5.06** | 10.09 | 13.63 | 14.75 | 17.09 | 18.83 |
+| **Zen 4** | 5.01 | 4.13 | 4.07 | 4.06 | 4.06 | 4.05 | **4.04** | **5.90** | 9.68 | 12.51 |
+| **Apple M4** | 3.00 | 2.12 | 2.06 | 2.06 | **2.27** | 2.76 | 3.47 | 3.44 | **3.65** | **20.60** |
+
+**差异解读**：
+- **深层明显偏小**：kmhv3 深度 16 时仅 1/32,769 次返回错（2.07 拍），但深度 17 立刻升到 **1,929/32,777 次错**（每圈约错 1 次，3.71 拍），深度 18 升到 5.06 拍。相比之下，Zen 4 稳撑到 **32 层**（36 层才升到 5.90 拍），M4 在 18 层仅轻微变慢、直到 **48→64 层**才大幅掉速。
+- **结构原因**：kmhv3 的 `BTBRAS` 由 **16 项 committed stack** 和 **32 项 speculative inflight 队列**组成。inflight 队列只保存尚未提交的在途 call，无法把稳态深度扩成 16+32；一旦外层 call 提交并被回收，回落查 committed stack 就会触碰 16 项硬上限（这同时也解释了为什么深度 17 的触发对代码布局/提交节拍敏感）。
+- **浅层基线差异**：16 层以内 kmhv3（2.07 拍）和 M4（2.06 拍）低于 Zen 4（4.07 拍），是因为 RV64/AArch64 非叶函数显式保存链接寄存器，而 x86 `call/ret` 隐式压栈/弹栈，并非 RAS 预测本身更快。
+
+---
+
+## 5. 间接分支（ITTAGE）：多站点容量与单站历史
+
+![多站点固定轮换三方对比（每站 2 / 4 / 8 / 16 目标）](results/round4/comparison-3way/indirect-cyclic.svg)
+
+![单站随机历史三方对比（2 目标与 4 目标）](results/round4/comparison-3way/indirect-history.svg)
+
+| 场景（cycles/jump） | 测点 | kmhv3（间接错率） | Zen 4 | Apple M4 |
+| --- | --- | ---: | ---: | ---: |
+| **多站轮换** | 2 目标 × 1,024 站 | **13.96**（46.15%） | 4.28 | 3.90 |
+| **多站轮换** | 4 目标 × 256 站 | **10.60**（29.69%） | 8.98 | 2.74 |
+| **多站轮换** | 8 目标 × 128 站 | **13.28**（42.61%） | 7.75 | 3.62 |
+| **多站轮换** | 16 目标 × 64 站 | **12.23**（36.88%） | **4.64** | **4.45** |
+| **单站随机** | 4 目标，长度 8 | **4.64**（0.01%） | 15.01 | 3.05 |
+| **单站随机** | 4 目标，长度 64 | **6.29**（7.86%） | 21.52 | 4.27 |
+| **单站随机** | 4 目标，长度 512 | **16.86**（54.08%） | 20.06 | **4.49** |
+| **单站随机** | 4 目标，长度 8,192 | 21.48（75.28%） | 20.28 | 18.91 |
+
+**差异解读**：
+- **多站多目标明显落后**：固定轮换时，kmhv3 每站 2/4/8/16 目标首次超过 10% 误预测的站点数分别是 **1,024 / 256 / 128 / 64**（总状态数均落在 **1,024~2,048** 区间）。对应源码 `BTBITTAGE` 为 5 张 **1-way 直接映射**表（`[256, 256, 512, 512, 512]` = **2,048 项**，9-bit tag），在总目标状态接近 1,024 时直接映射冲突迅速爆发。
+- **单站短历史快于 Zen 4，但最长历史受限**：单站 4 目标长度 8/64 时 kmhv3 显著快于 Zen 4；但由于 `BTBITTAGE` 历史长度仅 `[4, 8, 13, 16, 32]`（最长 **32**），到长度 512 时已全面失准（54.1% 错），而 M4 在长度 512 仍仅 4.49 拍。
+
+---
+
+## 6. Two-taken 专题（第四轮 B）：双取指块配对能力
+
+![Two-taken 不同分支类型组合三方对比](results/two-taken/comparison-3way/types.png)
+
+![Two-taken 取指间距、容量、随机方向与训练曲线](results/two-taken/comparison-3way/range-accuracy.png)
+
+| A → B 组合（16 对，cycles/测试分支） | kmhv3 默认 | kmhv3 双开（PairTAGE + two-fetch） | kmhv3 双开 + 双 `IntJp` 口 | Zen 4 | Apple M4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 条件 → 条件 | 1.033 | **0.565**（64 对达 **0.522**） | 0.565 | 1.039 | 0.842 |
+| 条件 → `jal` / `jal` → 条件 | 1.033 | **0.565** | 0.565 | 1.039 | **0.532** |
+| `jal` → `jal` | 1.033 | 1.032 | **0.565** | 1.039 | **0.533** |
+| 条件 ↔ 间接跳转 | 1.033 | 1.032 | **0.533** | 1.039–1.072 | 0.962–0.965 |
+| `call` → `ret` | 1.533 | 1.532 | — | 2.039 | **1.033** |
+
+**差异解读**：
+- **前端两端必须同时打开**：仅开 `PairTAGE + enableTwoTaken` 会被 FTQ 超前上限（4 块）限流，必须配合 `enableTwoFetch` 才能把条件/直接混合链降到 **0.52–0.57 拍**（明显快于 Zen 4 的 1.04 拍，接近 M4 的 0.53 拍）。
+- **后端端口与取指窗约束**：纯 `jal` 与间接跳转组合即使前端已配对，仍卡在后端只有 1 个 `IntJp` 执行口（将 1 个 `IntBr` 换为 `IntJp` 后即降到 0.53–0.57 拍）；跨块要求 B 在前方且 `B.predEndPC − A.startPC ≤ 64`（实测前向 16B 跨块 100%，≥32B 或后向为 0）。
+
+---
+
+## 附录：指标口径、复现命令与目录索引
+
+### 指标与分母
+
+| 套件 | 横轴 | 纵轴与分母说明 |
+| --- | --- | --- |
+| **BTB** | 静态分支点数（4B / 16B / 64B 间距） | 每圈 N−1 个前向 taken 加 1 个回边，周期除以 `N × 圈数`；平台倒数即有效 taken 吞吐 |
+| **Pattern** | 每个静态 PC 的重复序列长度（1 / 4 / 16 PC） | 打乱 50% taken 序列的 `cycles / 测试分支`，含数组寻址与下标回绕开销 |
+| **Recovery** | 同 Pattern | `(shuffled − alternating)` 的周期差除以额外误预测数（额外误预测 ≥ 10% 才计算） |
+| **RAS** | 嵌套深度 D | 每圈 D 次嵌套 call/ret，周期除以 `D × 圈数`（含链接寄存器保存/栈操作与外层循环） |
+| **Indirect** | 站点数（固定轮换）或周期长度（单站随机） | 每站 1 次间接跳转 + 16B 落点槽，周期除以跳转次数 |
+
+<details>
+<summary>点击展开：第四轮复现与重画命令（kmhv3 / Linux Zen 4 / macOS M4）</summary>
+
+#### 1. 依赖与构建
+依赖 .NET 8 SDK、Python 3、GNU Make、`riscv64-linux-gnu-` 工具链和 Matplotlib；默认 `Microbenchmarks`、`gem5`、`nexus-am` 为三个并列目录。
 
 ```sh
-git pull --rebase origin xs-kmhv3-frontend
-python3 XSGem5/run_native.py --profile XSGem5/round4.json --out XSGem5/work/round4-rerun/m4
-python3 XSGem5/warmup.py --until-stable --out XSGem5/work/round4-rerun/m4-warm
-```
-
-安装 Matplotlib 后，可用已提交的 CSV 重画三方叠图。如果要画刚复测的曲线，把第三个输入目录换成 `XSGem5/work/round4-rerun/m4`，并指定新的 `--out` 路径。
-
-```sh
-python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 XSGem5/results/round4/m4 --out XSGem5/results/round4/comparison-3way
-```
-
-以下命令重画只含 kmhv3 与 Zen 4 的六张叠图。历史 M4 的 BTB 与 RAS 叠图单列在 [archived-m4](results/round4/archived-m4/)。
-
-```sh
-python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 --out XSGem5/results/round4/comparison
-```
-
-Linux 采数时先用 `mpstat -P ALL 1 12` 选物理核及 SMT 同胞，使用 `run_native.py --cpu N --quiet-log 新日志路径` 记录每次独立进程窗口的两个逻辑核占用。kmhv3 使用 `python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full`。独立预热对照使用 `python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm`。对仍在学习的三个点，在同一条预热命令中加 `--extended`、指定新目录，可加测 384、768 圈。独立实验生成 `convergence.csv`。比较最后两档相差一倍的预热量：每分支周期变化和两档的原生采样 MAD 均须小于等于 0.10 拍或末档周期的 2%（取较大值），有 PMU 时还要求错误率变化不超过 0.5 个百分点。Mac 命令中的 `--until-stable` 会逐点加倍，到至少 96 圈且连续两次加倍都平稳后停止，默认最多 1,536 圈，并保留上限处的判定。未通过的点可用 `--points 1x8192 4x4096 --laps 768 1536` 单独复测。对同机相同布局、不同预热档的汇总 CSV，使用 `python3 XSGem5/check_warmup.py 文件1 文件2 --out convergence.csv` 可合并判定；输入中各档应互不重复。主扫描的 96 圈提供统一预算，表中尚在学习的点用独立实验判读。以下早期轮次的目录与预算用于复现历史结果。
-
-## 真机与跨平台叠图
-
-[打开 kmhv3 与 Zen 4 的四张叠图](results/comparison/README.md) · [Zen 4 测量记录](results/zen4/)
-
-**Mac mini M4** 用原生 arm64 Python 3 和 Xcode Command Line Tools 中的 `cc` 就能采数。汇编模板已在仓库中，AsmGen 和原生脚本使用相同模板。编译、计时和导出 CSV 均可离线进行。将机器置于空闲状态，从 fork 的 `xs-kmhv3-frontend` 分支根目录执行：
-
-```sh
-python3 XSGem5/run_native.py --profile XSGem5/first-pass.json --out XSGem5/work/m4-first-pass
-```
-
-**Linux x86-64 / AArch64** 需要 C 编译器、`taskset`，以及读取本线程用户态 `cycles`、`branch-misses` 的 perf 权限。选择空闲的物理核及 SMT 同胞。以下命令复用 node037 本轮的逻辑 CPU 22，结果写入新目录：
-
-```sh
-python3 XSGem5/run_native.py --profile XSGem5/first-pass.json --cpu 22 --out XSGem5/work/zen4-rerun
-```
-
-上面两条历史复现命令均指定第一轮的 JSON 配置，同一套代码计算预热和测量圈数、生成各 PC 的输入。每组编译一次，每次重复启动一个新进程，组内每点从一次预热进入一次测量，共重复 7 次。每个新输出目录里，`samples.csv` 保留逐次周期、校验和及计时字段，`measurements.csv` 选择周期排序居中的实测样本，同时保留其误预测数、有效重复数和离散度（MAD）。偶数个有效样本时取中间两个中周期较小的一次。`run.json` 记录机器、编译器、绑核方式、配置和源文件/二进制摘要。可用 `--profile`、`--only` 和 `--repeats` 调整实验。
-
-在 Linux，两个 PMU 事件属于同一个 pinned group，只计当前线程用户态。程序预热后清零、启用事件组，内核返回时立即停计数，要求事件实际运行时间等于启用时间。周期包含计时边界内少量调用和返回开销。`elapsed_ns` 还包括控制计数器的系统调用。x86 每次进程启动时另外用长依赖加法链同时读 TSC、PMU 和单调时钟，三个原始读数在 `clock-check.csv` 中。
-
-**M4 的 cycles 为估算值。** 程序为测量线程请求 `QOS_CLASS_USER_INTERACTIVE`，让系统优先安排性能核；macOS 仍负责调度。线程先执行长加法链升频，每个测点在内核预热前、计时后各做一次标定。每次标定执行 16,384 组、每组 128 条串行依赖的寄存器 `add`，按每条延迟 1 cycle，用加法数除以单调时钟的纳秒差估算 GHz。测量段耗时乘以前后两次 GHz 的均值即为曲线使用的周期。原始表保留 `elapsed_ns`、`ghz_before` 和 `ghz_after`。前后频率相差超过 5%，或任一低于整轮频率第 95 百分位的 90%，该次样本仅保留在原始表。每点须有过半样本通过才生成汇总。此筛选可发现明显降频，无法验证测量期间一直驻留 P 核。
-
-**重画曲线** 需要 Matplotlib，可在任一机器执行。从 Mac 带回整个 `m4/` 结果目录，再把第三个目录追加到同一条命令。省略它即可复现本轮两机叠图：
-
-```sh
-python3 XSGem5/compare.py XSGem5/results/kmhv3 XSGem5/results/zen4 XSGem5/results/m4 --out XSGem5/work/three-way
-```
-
-叠图检查各机的扫点、分母、预热和计时圈数、pattern 校验和。BTB 两条前向短跳在 x86/RV64 上可相距 4 B 并跳过 2 B；AArch64 每条指令宽 4 B，同样间距时目标恰好是下一条指令。kmhv3 的 4 B 条件链还会受同一取指块内多个分支互相干扰，已在 BTB 图中标明。对读 taken 吞吐时可先看 16 B 一栏。RAS 比较每对 call/return 的周期，各 ISA 的返回地址保存开销也包含在内。
-
-恢复图上排给出打乱输入相对交替输入每个测试分支多用的周期，三台机器都能测。下排按实测的额外误预测数归一化，沿用第一轮的 10% 门槛。kmhv3 记录提交的条件误预测；Linux 的通用 `branch-misses` 覆盖所有分支，pattern 热循环里是测试分支和回边，边界也有少量调用/返回。Mac 采数路径仅计时，因此只参与上排对比，下排及 CSV 的每次误预测成本留空。
-
-## 复现
-
-依赖 .NET 8 SDK、Python 3、GNU Make、`riscv64-linux-gnu-` 工具链和 Matplotlib。默认把 `Microbenchmarks`、`gem5`、`nexus-am` 作为三个并列目录。AM 的 make 会更新自己的构建缓存，请指定这个任务的独立 clone。运行器默认使用 `gem5/build/RISCV/gem5.fast`。已有同版本的二进制可用 `--binary` 指定。
-
-在已配置 DRAMsim3 的 XS GEM5 worktree 中可用以下命令编译模拟器。
-
-```sh
+# 编译 XS GEM5（在 gem5 worktree 中）
 scons build/RISCV/gem5.fast --gold-linker -j16
 ```
 
-从 Microbenchmarks 根目录运行。每次指定一个新的输出目录。编译镜像串行进行，`--jobs` 只控制并行模拟器数量，默认 1。
-
+#### 2. 第四轮 A 主扫描与独立预热（在 Microbenchmarks 根目录执行）
 ```sh
-python3 XSGem5/run.py --profile XSGem5/smoke.json --out XSGem5/work/smoke
-python3 XSGem5/run.py --profile XSGem5/first-pass.json --out XSGem5/work/round1 --jobs 2
-python3 XSGem5/verify_layout.py XSGem5/work/round1
-python3 XSGem5/plot.py XSGem5/work/round1/measurements.csv --out XSGem5/work/round1/figures
+# kmhv3 主扫描（261 点）与独立预热
+python3 XSGem5/run.py --profile XSGem5/round4.json --jobs 8 --out XSGem5/work/round4-full
+python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --out XSGem5/work/round4-warm
+# 对仍在学习的点追加 384/768 圈，或手动指定圈数
+python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --extended --out XSGem5/work/round4-warm-ext
+python3 XSGem5/warmup.py --gem5 ../gem5 --jobs 8 --points 1x8192 4x4096 --laps 768 1536 --out XSGem5/work/round4-warm-1536
+
+# Linux 真机（先用 mpstat -P ALL 1 12 选空闲物理核与 SMT 同胞）
+python3 XSGem5/run_native.py --profile XSGem5/round4.json --cpu 71 --quiet-log XSGem5/work/round4-zen4/quiet.log --out XSGem5/work/round4-zen4
+
+# Apple M4（空闲状态、原生 arm64 Python + Xcode CLT；若遇 Unstable calibration 可加 --repeats 43）
+python3 XSGem5/run_native.py --profile XSGem5/round4.json --out XSGem5/work/round4-m4
+python3 XSGem5/warmup.py --until-stable --out XSGem5/work/round4-m4-warm
+
+# 重画三方 / 两机叠图
+python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 XSGem5/results/round4/m4 --out XSGem5/results/round4/comparison-3way
+python3 XSGem5/compare.py XSGem5/results/round4/kmhv3 XSGem5/results/round4/zen4 --out XSGem5/results/round4/comparison
 ```
 
-每个子目录保留 `kernels.S`、AM 的 ELF、反汇编 `build/frontend-riscv64-xs.txt`、`gem5.log` 和 `m5out/{stats.txt,config.ini}`。调整间距、足迹或调用深度之后，`verify_layout.py` 可逐条核对链接后 BTB 分支的指令、落点与回跳路径，并检查 RAS 的入口对齐和镜像与 AM 栈的位置。每个测点用 gem5 的 reset/dump stats 指令括住 `rdcycle` 区间。运行器使用 `--disable-difftest` 运行这些 gem5 专用指令，并通过 `--warmup-insts-no-switch=0 --maxinsts=0` 把预热边界和终止条件交给 guest。读取结果时逐一检查测点序号、guest 完成标记与统计区间数。BTB 条件链的动态条件分支数应等于总操作数，无条件链只应每圈执行一次条件分支。运行器逐点核对两条计数。退出时的最后一次统计 dump 单独跳过。`roi_cpu_cycles` 来自模拟器，可与 guest 的 `cycles` 交叉核对。
-
-## 指标和分母
-
-| 曲线 | 横轴 | 纵轴与读法 |
-| --- | --- | --- |
-| BTB | 静态分支点数，多条线表示 PC 间距（字节） | 每圈 N−1 个前向 taken 加一处循环控制。周期除以 N × 圈数。平台的倒数给出有效 taken 吞吐。尺寸增加时，BTB、取指块边界和 I-cache 都可能改变曲线。 |
-| Pattern | 每个分支 PC 的重复序列长度，不同曲线使用不同数量的静态 PC | 每个 PC 读取自己的 32 位数组。画打乱序列的 cycles / 测试分支，以及相对全零输入的差值。分母只计测试分支。数组寻址、循环分支和下标回绕的执行时间也在周期内。 |
-| 误预测恢复 | 同一组 pattern 长度和静态 PC 数 | 把独立打乱的 50% taken 序列与可预测的交替序列配对，两者执行同样多的条件自增。用周期差除以提交的条件误预测数之差，得到该负载下的有效 cycles / 额外误预测。 |
-| RAS | 嵌套深度 D | 每圈进入 D 个不同的 callee 再逐层返回。周期除以 D × 圈数，覆盖 call、ret、非叶函数的栈存取和外层循环。并列给出 ROI 内实际 return miss 比例。 |
-
-BTB 内核显式发出压缩的 `c.j` 或 `c.bnez a1`，`a1` 固定为 1。即使间距为 4 B，目标与顺序下一条指令也相隔 2 B。小足迹用条件分支直接回头，超出条件分支范围时用局部退出加直接 `jal zero`。超出 JAL 范围的链在跳过的填充区中每约 512 KiB 放一个直接回跳接力点。接力开销包含在每圈总周期里，分母仍取 N。4 B 间距没有放置长接力指令的空间，生成器会拒绝这种超长组合。RAS 每个 callee 入口按 128 B 对齐，填充位于前一函数返回之后。RV64 非叶函数显式保存和恢复 `ra`。
-
-Pattern 使用固定种子，把每个 PC 的平衡 0/1 序列分别打乱，按完整周期重复。guest 同时核对内核返回的 1 的个数。恢复曲线使用 `system.cpu.branchPred.condMiss`，其中也包含循环分支。两组比较共用同一个热循环和数组地址，循环次数一致。只有额外误预测达到测试分支数的 10% 才画除法结果，所有差值都在 `pattern-pairs.csv` 中。这个指标包含错误预测被发现时仍暴露的访存、执行和重新取指开销。和硬件报告中的最短重定向延迟对读时需要保留这个区别。
-
-## 加测
-
-复制 JSON 配置即可调整间距、分支点数、PC 数、pattern 长度、RAS 深度、种子与预算。每点至少执行 `min_warm_laps` / `min_measure_laps` 个完整周期，小点自动增加圈数以达到 `warm_ops` / `measure_ops`。例如只测方向预测和恢复，可在运行命令中加 `--only pattern`。新内核在 `AsmGen/Program.cs` 的 `rv-kernels` 入口注册，复用 `XSGem5/run.py` 的串行构建、统计窗口和 CSV 采集。新增图形从同一份 CSV 派生。
-
-## 和已发表结果对读
-
-先匹配横轴（静态 PC 数、每 PC 的长度、字节间距或嵌套深度），再匹配纵轴（每分支、每次误预测或每对 call/ret）。硬件图若给出 ns，换算 cycles 需要该次测量的实际 GHz。保留原图与测试条件，避免把读图估计当作原始数据。
-
-- Zen 6 的测试在 L1I 内可达 2 taken/cycle（0.5 cycles/branch），超出 L1I 后多数间距降到 1 taken/cycle。长随机 pattern 的平台约为 3–3.5 ns 额外时间/分支，对应本项目 pattern 右图的分母。[AMD’s Zen 6 Family: Feeding the Beast](https://chipsandcheese.com/p/amds-zen-6-family-feeding-the-beast)
-- Oryon 3 的 P 核在约 2,048 个静态分支以内可维持 1 taken/cycle，文章所测间距都观察到了这个平台。其 RAS 到 50 层仍保持低开销。文中另报 13 个周期的误预测代价，与本项目配对负载的计时口径不同。[Qualcomm’s Oryon 3 Reaches the Top](https://chipsandcheese.com/p/qualcomms-oryon-3-reaches-the-top)
-- P550 的快速 taken 区间约为 32 个静态分支，超过后只要代码仍在 32 KiB 内，约为 3 cycles/branch。它的 RAS 在超过 16 层后出现明显的 call/return 代价上升，可直接对照两张图的拐点。[Inside SiFive’s P550 Microarchitecture](https://old.chipsandcheese.com/2025/01/26/inside-sifives-p550-microarchitecture/)
-
-[本轮 kmhv3 数据与曲线](results/kmhv3/README.md)
-
-## 第三轮 B · 间接分支与 ITTAGE
-
-[两组扫描、kmhv3 与 Zen 4 叠图及逐点校验](results/indirect/README.md)。在 Mac M4 上用原生 arm64 Python 和 Xcode Command Line Tools，从仓库根目录运行。脚本沿用上面的标定、QoS 和七次采样规则，输出目录须为新目录。
-
+#### 3. 第四轮 B：Two-taken 专题
 ```sh
-python3 XSGem5/run_native.py --profile XSGem5/indirect.json --out XSGem5/results/indirect/m4
-python3 XSGem5/compare.py XSGem5/results/indirect/kmhv3 XSGem5/results/indirect/zen4 XSGem5/results/indirect/m4 --out XSGem5/work/indirect-three-way
-```
-
-## 第四轮 B · 两个 taken 块的类型、范围和准确度
-
-[中文分析](results/analysis-two-taken.md) · [逐点数据、计数器和复现命令](results/two-taken/README.md)
-
-在空闲的 **Mac M4** 上，从仓库根目录用原生 arm64 Python 3 和 Xcode Command Line Tools 执行第一条命令。第二条命令需要 Matplotlib，可带回结果后在 Linux 上执行。真机部分有 29 个测点，默认七次重复，输出目录须为新目录。
-
-```sh
+# 真机 M4 / Linux 采数与重画三方图
 python3 XSGem5/two_taken/native.py --out XSGem5/results/two-taken/m4
-python3 XSGem5/two_taken/plot.py --m4 XSGem5/results/two-taken/m4 --out XSGem5/work/two-taken-three-way
+python3 XSGem5/two_taken/plot.py --m4 XSGem5/results/two-taken/m4 --out XSGem5/results/two-taken/comparison-3way
 ```
+
+</details>
+
+### 结果与报告目录索引
+- **第四轮 A 完整分析与原始数据**：[analysis-round4.md](results/analysis-round4.md) · [kmhv3](results/round4/kmhv3/) · [Zen 4](results/round4/zen4/) · [M4](results/round4/m4/) · [独立预热](results/round4/warm/) · [Zen 4 31 次复核](results/round4/zen4-pattern31/)
+- **第四轮 B Two-taken 专题**：[analysis-two-taken.md](results/analysis-two-taken.md) · [数据与口径](results/two-taken/README.md)
+- **历史轮次归档**：[第三轮归因分析](results/analysis-round3.md) · [历史 M4 参照图](results/round4/archived-m4/)
+- **外部参照读物**：[Zen 6 (C&C)](https://chipsandcheese.com/p/amds-zen-6-family-feeding-the-beast) · [Oryon 3 (C&C)](https://chipsandcheese.com/p/qualcomms-oryon-3-reaches-the-top) · [SiFive P550 (C&C)](https://old.chipsandcheese.com/2025/01/26/inside-sifives-p550-microarchitecture/)
